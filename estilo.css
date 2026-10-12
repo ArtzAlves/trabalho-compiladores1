@@ -1,0 +1,60 @@
+:root {
+  --papel: #faf6ef;
+  --tinta: #2b2522;
+  --vinho: #7a2233;
+  --areia: #efe4d2;
+  --cinza: #7b716a;
+  --verde: #2f7d4f;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--papel);
+  color: var(--tinta);
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 14px 24px;
+  border-bottom: 3px double var(--vinho);
+}
+
+.marca { font-size: 1.4rem; letter-spacing: 0.02em; }
+.marca b { color: var(--vinho); }
+.etapa { color: var(--cinza); font-style: italic; font-size: 0.9rem; }
+
+.conteudo { max-width: 640px; margin: 48px auto; padding: 0 16px; }
+
+.rotulo {
+  margin: 0;
+  font-variant: small-caps;
+  letter-spacing: 0.12em;
+  color: var(--vinho);
+}
+
+h1 { font-size: 2.6rem; margin: 4px 0 24px; }
+
+.codigo {
+  background: var(--areia);
+  border-left: 4px solid var(--vinho);
+  padding: 14px 18px;
+  font-family: "Courier New", monospace;
+  font-size: 0.95rem;
+  overflow-x: auto;
+}
+#eco { color: var(--vinho); }
+
+.status { width: 100%; border-collapse: collapse; margin: 28px 0 16px; font-size: 0.95rem; }
+.status th { text-align: left; border-bottom: 1.5px solid var(--tinta); padding: 6px 4px; }
+.status td { padding: 8px 4px; border-bottom: 1px solid #ddd2c2; }
+
+.selo { font-family: system-ui, sans-serif; font-size: 0.8rem; padding: 2px 8px; border-radius: 3px; background: #ddd2c2; }
+.selo.ok { background: var(--verde); color: #fff; }
+.selo.erro { background: var(--vinho); color: #fff; }
+
+.nota { color: var(--cinza); font-style: italic; }

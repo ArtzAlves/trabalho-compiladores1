@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AnalisaC</title>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <span class="marca">Analisa<b>C</b></span>
+    <span class="etapa">Etapa 1 — ambiente</span>
+  </header>
+
+  <main class="conteudo">
+    <p class="rotulo">Resposta do backend</p>
+    <h1 id="mensagem">aguardando…</h1>
+
+    <pre class="codigo"><code>int main() {
+    printf("<span id="eco">...</span>");
+}</code></pre>
+
+    <table class="status">
+      <tr><th>Serviço</th><th>Situação</th></tr>
+      <tr><td>frontend (nginx)</td><td><span class="selo ok">no ar</span></td></tr>
+      <tr><td>backend (Node.js)</td><td><span id="selo-backend" class="selo">consultando</span></td></tr>
+    </table>
+
+    <p class="nota">Simulador das análises sintáticas LL(1) e SLR(1) para o <strong>MiniC</strong>, um subconjunto de C.</p>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

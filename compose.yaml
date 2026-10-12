@@ -1,0 +1,21 @@
+# Orquestração do AnalisaC: um comando sobe frontend e backend.
+name: analisac
+
+services:
+  backend:
+    build:
+      context: ./backend
+    environment:
+      PORT: "3000"
+    restart: unless-stopped
+    # Sem "ports": o backend é acessado só pelo frontend, na rede interna do Compose.
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "8090:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped

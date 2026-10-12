@@ -1,0 +1,5 @@
+# Mantém finais de linha LF nos scripts e arquivos de configuração,
+# para que funcionem nos contêineres Linux mesmo quando o projeto é clonado no Windows.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
