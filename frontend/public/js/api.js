@@ -1,0 +1,68 @@
+// Comunicação com o backend. O nginx repassa /api/* para o serviço "backend"
+// do Docker Compose, então o navegador usa sempre caminhos relativos.
+//
+// enviarCodigo nunca lança exceção: devolve um objeto com "tipo", que é um de
+//   "sucesso"     → o backend recebeu o código;
+//   "entrada"     → o backend recusou o código informado (vazio, em branco, grande demais);
+//   "requisicao"  → o pedido não seguiu o contrato da API;
+//   "comunicacao" → não houve resposta utilizável do servidor;
+//   "inesperado"  → o servidor respondeu com erro interno ou em formato desconhecido.
+
+export const MENSAGEM_COMUNICACAO =
+  "Não foi possível comunicar com o servidor. Verifique a conexão e tente novamente.";
+export const MENSAGEM_INESPERADA = "Ocorreu um erro inesperado. Tente novamente em instantes.";
+
+const TEMPO_LIMITE_MS = 10000;
+
+// Status que o nginx devolve quando o backend está fora do ar ou não responde
+const STATUS_SEM_BACKEND = [502, 503, 504];
+
+export async function enviarCodigo(
+  codigo,
+  { url = "/api/analisar", fetch: buscar = globalThis.fetch, tempoLimiteMs = TEMPO_LIMITE_MS } = {},
+) {
+  const controle = new AbortController();
+  const cronometro = setTimeout(() => controle.abort(), tempoLimiteMs);
+
+  let resposta;
+  let corpo = null;
+  try {
+    resposta = await buscar(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ codigo }),
+      signal: controle.signal,
+    });
+    try {
+      corpo = await resposta.json();
+    } catch {
+      corpo = null; // resposta sem JSON, como a página de erro do nginx
+    }
+  } catch {
+    return { tipo: "comunicacao", mensagem: MENSAGEM_COMUNICACAO };
+  } finally {
+    clearTimeout(cronometro);
+  }
+
+  if (resposta.ok && corpo?.recebido === true) {
+    return { tipo: "sucesso", mensagem: corpo.mensagem, resultado: corpo.resultado ?? {} };
+  }
+  const erro = corpo?.erro;
+  if (erro && typeof erro.mensagem === "string" && ["entrada", "requisicao"].includes(erro.tipo)) {
+    return { tipo: erro.tipo, codigo: erro.codigo, mensagem: erro.mensagem };
+  }
+  if (STATUS_SEM_BACKEND.includes(resposta.status)) {
+    return { tipo: "comunicacao", mensagem: MENSAGEM_COMUNICACAO };
+  }
+  return { tipo: "inesperado", mensagem: MENSAGEM_INESPERADA };
+}
+
+// Consulta o healthcheck para o selo de situação do servidor
+export async function verificarServidor({ url = "/api/saude", fetch: buscar = globalThis.fetch } = {}) {
+  try {
+    const resposta = await buscar(url);
+    return resposta.ok && (await resposta.json()).status === "ok";
+  } catch {
+    return false;
+  }
+}

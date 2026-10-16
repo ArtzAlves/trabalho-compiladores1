@@ -3,32 +3,68 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AnalisaC</title>
+  <title>AnalisaC — simulador de análise sintática para MiniC</title>
+  <meta name="description" content="Software educacional de compiladores: entrada de programas MiniC (subconjunto de C) para as análises LL(1) e SLR(1).">
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
   <header class="topo">
-    <span class="marca">Analisa<b>C</b></span>
-    <span class="etapa">Etapa 1 — ambiente</span>
+    <div class="identidade">
+      <h1 class="marca">Analisa<b>C</b></h1>
+      <p class="subtitulo">Simulador educacional das análises sintáticas LL(1) e SLR(1)</p>
+    </div>
+    <p class="linguagem" id="linguagem">
+      <span class="rotulo">Linguagem analisada</span>
+      <strong>MiniC</strong> <span class="detalhe">subconjunto de C</span>
+    </p>
   </header>
 
-  <main class="conteudo">
-    <p class="rotulo">Resposta do backend</p>
-    <h1 id="mensagem">aguardando…</h1>
+  <main class="area">
+    <section class="painel painel-editor" aria-labelledby="titulo-editor">
+      <form id="formulario" novalidate>
+        <div class="cabecalho-painel">
+          <h2 id="titulo-editor">Código-fonte</h2>
+          <div class="campo-exemplo">
+            <label for="exemplos">Exemplo</label>
+            <select id="exemplos" name="exemplo">
+              <option value="">Escolha um exemplo…</option>
+            </select>
+          </div>
+        </div>
+        <p id="descricao-exemplo" class="descricao" aria-live="polite"></p>
 
-    <pre class="codigo"><code>int main() {
-    printf("<span id="eco">...</span>");
-}</code></pre>
+        <label for="codigo" class="oculto">Código-fonte MiniC</label>
+        <textarea id="codigo" name="codigo" rows="18" spellcheck="false" autocomplete="off"
+          autocapitalize="off" autocorrect="off" wrap="off" aria-describedby="contagem dica"
+          placeholder="Escreva aqui um programa MiniC ou escolha um exemplo acima."></textarea>
 
-    <table class="status">
-      <tr><th>Serviço</th><th>Situação</th></tr>
-      <tr><td>frontend (nginx)</td><td><span class="selo ok">no ar</span></td></tr>
-      <tr><td>backend (Node.js)</td><td><span id="selo-backend" class="selo">consultando</span></td></tr>
-    </table>
+        <div class="rodape-editor">
+          <span id="contagem">0 linhas · 0 caracteres</span>
+          <span id="dica"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> também envia</span>
+        </div>
 
-    <p class="nota">Simulador das análises sintáticas LL(1) e SLR(1) para o <strong>MiniC</strong>, um subconjunto de C.</p>
+        <div class="acoes">
+          <button type="submit" id="analisar">Analisar código</button>
+          <button type="button" id="limpar" class="secundario">Limpar</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="painel painel-resultado" aria-labelledby="titulo-resultado">
+      <div class="cabecalho-painel">
+        <h2 id="titulo-resultado">Resultado</h2>
+      </div>
+      <div id="resultado" role="status" aria-live="polite" aria-busy="false">
+        <p class="vazio">Escolha um exemplo ou escreva um programa e clique em <strong>Analisar código</strong>. A resposta do servidor aparecerá aqui.</p>
+      </div>
+    </section>
   </main>
 
-  <script src="app.js"></script>
+  <footer class="rodape">
+    <span>Servidor: <span id="selo-servidor" class="selo">consultando…</span></span>
+    <span>Etapa 2 — entrada de código. As análises léxica e sintática chegam nas próximas etapas.</span>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>
