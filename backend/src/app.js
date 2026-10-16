@@ -1,25 +1,97 @@
 // Aplicação Express do AnalisaC.
-// Etapa 1: apenas verificação de saúde e a mensagem "Hello, World!".
-// Nas próximas etapas, entram aqui as rotas do analisador léxico e dos analisadores LL(1) e SLR(1).
+// Etapa 1: verificação de saúde e a mensagem "Hello, World!".
+// Etapa 2: recebimento e validação do código-fonte (POST /api/analisar).
+//
+// criarApp recebe as dependências por parâmetro para que os testes possam
+// trocar o processamento (por exemplo, para simular um erro inesperado).
 const express = require("express");
 const { version } = require("../package.json");
+const { validarRequisicao } = require("./validacao");
+const { processarCodigo } = require("./processamento");
 
-const app = express();
-app.use(express.json());
+// Limite do corpo HTTP. O limite em caracteres do código fica em validacao.js;
+// este é maior para comportar a codificação UTF-8 e as aspas escapadas do JSON.
+const LIMITE_CORPO = "256kb";
 
-// Usada pelo healthcheck do Docker para saber se o serviço está pronto
-app.get("/api/saude", (req, res) => {
-  res.json({ status: "ok" });
-});
+const ERRO_INTERNO = {
+  tipo: "interno",
+  codigo: "ERRO_INTERNO",
+  mensagem: "Ocorreu um erro inesperado no servidor. Tente novamente em instantes.",
+};
 
-// Mensagem exibida pelo frontend
-app.get("/api/ola", (req, res) => {
-  res.json({ mensagem: "Hello, World!", servico: "backend", versao: version });
-});
+function responderErro(res, status, erro) {
+  res.status(status).json({ recebido: false, erro });
+}
 
-// Qualquer outra rota da API responde 404 em JSON
-app.use("/api", (req, res) => {
-  res.status(404).json({ erro: "Rota não encontrada" });
-});
+function criarApp({ processar = processarCodigo, registrarErro = console.error } = {}) {
+  const app = express();
+  app.disable("x-powered-by");
 
-module.exports = app;
+  // Usada pelo healthcheck do Docker para saber se o serviço está pronto
+  app.get("/api/saude", (req, res) => {
+    res.json({ status: "ok" });
+  });
+
+  // Mensagem da etapa 1, mantida por compatibilidade
+  app.get("/api/ola", (req, res) => {
+    res.json({ mensagem: "Hello, World!", servico: "backend", versao: version });
+  });
+
+  app.post("/api/analisar", express.json({ limit: LIMITE_CORPO }), (req, res) => {
+    if (!req.is("application/json")) {
+      return responderErro(res, 415, {
+        tipo: "requisicao",
+        codigo: "TIPO_CONTEUDO_INVALIDO",
+        mensagem: "Envie o código no formato JSON, com o cabeçalho Content-Type: application/json.",
+      });
+    }
+
+    const validacao = validarRequisicao(req.body);
+    if (!validacao.valido) {
+      return responderErro(res, validacao.status, validacao.erro);
+    }
+
+    const { mensagem, resultado } = processar(validacao.codigo);
+    res.json({ recebido: true, mensagem, resultado });
+  });
+
+  app.all("/api/analisar", (req, res) => {
+    res.set("Allow", "POST");
+    responderErro(res, 405, {
+      tipo: "requisicao",
+      codigo: "METODO_NAO_PERMITIDO",
+      mensagem: "Use o método POST para enviar o código-fonte.",
+    });
+  });
+
+  // Qualquer outra rota da API responde 404 em JSON
+  app.use("/api", (req, res) => {
+    res.status(404).json({ erro: "Rota não encontrada" });
+  });
+
+  // Tratamento central de erros. Nunca devolve rastreamento de pilha ao usuário:
+  // o detalhe vai só para o log do contêiner.
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    if (err.type === "entity.parse.failed") {
+      return responderErro(res, 400, {
+        tipo: "requisicao",
+        codigo: "JSON_INVALIDO",
+        mensagem: "O corpo da requisição não é um JSON válido.",
+      });
+    }
+    if (err.type === "entity.too.large") {
+      return responderErro(res, 413, {
+        tipo: "entrada",
+        codigo: "CODIGO_MUITO_GRANDE",
+        mensagem: "O código-fonte enviado é grande demais para ser processado.",
+      });
+    }
+    registrarErro(err);
+    responderErro(res, 500, ERRO_INTERNO);
+  });
+
+  return app;
+}
+
+module.exports = { criarApp };

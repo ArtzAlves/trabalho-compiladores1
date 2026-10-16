@@ -1,7 +1,9 @@
 // Testes da API usando o executor nativo do Node (node --test).
 const { test, before, after } = require("node:test");
 const assert = require("node:assert");
-const app = require("../src/app");
+const { criarApp } = require("../src/app");
+
+const app = criarApp();
 
 let servidor;
 let base;

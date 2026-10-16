@@ -1,8 +1,8 @@
-const app = require("./app");
+const { criarApp } = require("./app");
 
 const PORTA = process.env.PORT || 3000;
 
-const servidor = app.listen(PORTA, () => {
+const servidor = criarApp().listen(PORTA, () => {
   console.log(`AnalisaC backend ouvindo na porta ${PORTA}`);
 });
 
