@@ -5,3 +5,7 @@ npm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Saídas dos testes de ponta a ponta (Playwright)
+e2e/relatorio/
+e2e/resultados/

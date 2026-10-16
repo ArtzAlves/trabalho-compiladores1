@@ -1,0 +1,18 @@
+{
+  "name": "analisac-e2e",
+  "version": "0.2.0",
+  "description": "Testes de ponta a ponta do AnalisaC, executados contra o Docker Compose em execução",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "playwright test --grep-invert @backend-parado",
+    "test:backend-parado": "playwright test --grep @backend-parado",
+    "capturar": "node capturar.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

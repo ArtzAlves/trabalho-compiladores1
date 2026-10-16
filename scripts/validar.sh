@@ -3,20 +3,49 @@
 set -e
 cd "$(dirname "$0")/.."
 
-echo "[1/5] Removendo contêineres e imagens antigas do projeto"
+URL="http://localhost:8090"
+
+# Envia um POST /api/analisar pelo nginx e confere o status HTTP e um trecho da resposta
+conferir_post() {
+  descricao="$1"; corpo="$2"; status_esperado="$3"; trecho="$4"
+  resposta=$(curl -sS -o - -w '\n%{http_code}' -X POST "$URL/api/analisar" \
+    -H "Content-Type: application/json" --data "$corpo")
+  status=$(printf '%s' "$resposta" | tail -n 1)
+  if [ "$status" != "$status_esperado" ] || ! printf '%s' "$resposta" | grep -q "$trecho"; then
+    echo "FALHOU: $descricao (esperado HTTP $status_esperado com \"$trecho\")"
+    echo "$resposta"
+    exit 1
+  fi
+  echo "  ok: $descricao (HTTP $status)"
+}
+
+echo "[1/6] Removendo contêineres e imagens antigas do projeto"
 docker compose down --rmi local --volumes --remove-orphans
 
-echo "[2/5] Construindo as imagens sem cache"
+echo "[2/6] Construindo as imagens sem cache"
 docker compose build --no-cache
 
-echo "[3/5] Subindo os serviços e aguardando ficarem saudáveis"
+echo "[3/6] Subindo os serviços e aguardando ficarem saudáveis"
 docker compose up -d --wait
 
-echo "[4/5] Testando a interface e a API"
-curl -fsS http://localhost:8090/ | grep -q "AnalisaC"
-curl -fsS http://localhost:8090/api/ola | grep -q "Hello, World!"
+echo "[4/6] Testando a interface"
+curl -fsS "$URL/" | grep -q "AnalisaC"
+curl -fsS "$URL/" | grep -q "MiniC"
+curl -fsS "$URL/js/main.js" | grep -q "iniciar"
+curl -fsSI "$URL/js/main.js" | grep -qi "content-type: application/javascript"
+echo "  ok: página, script e tipo do módulo JavaScript"
 
-echo "[5/5] Encerrando os contêineres"
+echo "[5/6] Testando a API através do nginx"
+curl -fsS "$URL/api/saude" | grep -q '"status":"ok"'
+curl -fsS "$URL/api/ola" | grep -q "Hello, World!"
+echo "  ok: rotas da etapa 1"
+conferir_post "código válido" '{"codigo":"int main() {\n    return 0;\n}"}' 200 '"recebido":true'
+conferir_post "código vazio" '{"codigo":""}' 400 'CODIGO_VAZIO'
+conferir_post "código só com espaços" '{"codigo":"   "}' 400 'CODIGO_EM_BRANCO'
+conferir_post "campo ausente" '{}' 400 'CAMPO_AUSENTE'
+conferir_post "JSON malformado" '{"codigo":' 400 'JSON_INVALIDO'
+
+echo "[6/6] Encerrando os contêineres"
 docker compose down
 
 echo "OK: instalação limpa validada."
