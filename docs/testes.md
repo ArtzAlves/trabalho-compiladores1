@@ -88,7 +88,7 @@ Executada depois de todas as correções, nesta ordem:
 
 | Verificação | Situação | Motivo |
 | --- | --- | --- |
-| `scripts/validar.ps1` (instalação limpa no Windows) | **Não executada.** O script foi atualizado junto com o `validar.sh`, com os mesmos testes de `POST /api/analisar`. | O desenvolvimento e os testes desta etapa foram feitos em Linux (Arch Linux), sem Windows nem PowerShell disponíveis. A execução no Windows fica a cargo do autor; o resultado será registrado aqui. |
+| `scripts/validar.ps1` (instalação limpa no Windows) | **Não executada.** O script foi atualizado junto com o `validar.sh`, com os mesmos testes de `POST /api/analisar`. | O desenvolvimento e os testes desta etapa foram feitos em Linux (Arch Linux), sem Windows nem PowerShell disponíveis. A etapa 2 foi entregue sem essa verificação. |
 | Testes no Windows em geral (`npm test`, Playwright, Docker Desktop) | **Não executados.** | Mesmo motivo: não havia máquina Windows no ambiente de desenvolvimento. |
 | nginx reencontrar o backend **recriado com outro IP** | **Não comprovada.** A configuração foi feita para isso (`resolver` + variável em `default.conf`), e o backend religado com o mesmo IP voltou a responder sem reiniciar o frontend. | No teste (`docker compose up -d --force-recreate backend`), o Docker devolveu ao contêiner o mesmo IP (172.21.0.2), então o cenário de IP diferente não aconteceu. |
 | Navegadores Firefox e WebKit | **Não testados.** | Os testes de ponta a ponta foram configurados só para o Chromium, o navegador que o Playwright 1.63.0 já tinha baixado no ambiente. |

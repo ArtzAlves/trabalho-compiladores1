@@ -334,7 +334,7 @@ Passo a passo equivalente, feito à mão:
 - Escolher um exemplo apaga o código digitado, sem pedir confirmação.
 - O `<textarea>` converte quebras de linha do Windows (CRLF) em LF, como define o HTML; o backend aceita os dois formatos.
 - Se o backend parar enquanto a página está aberta, a primeira tentativa pode levar até 2 s para mostrar a falha de comunicação (o tempo de cache de DNS do nginx).
-- **Não testado no Windows:** `scripts/validar.ps1` e os demais testes não foram executados em Windows nesta etapa, porque o desenvolvimento foi feito em Linux, sem Windows nem PowerShell disponíveis. A conferência no Windows está pendente e será registrada em [`docs/testes.md`](docs/testes.md).
+- **Não testado no Windows:** `scripts/validar.ps1` e os demais testes não foram executados em Windows nesta etapa, porque o desenvolvimento foi feito em Linux, sem Windows nem PowerShell disponíveis. A etapa foi entregue sem essa verificação (detalhes em [`docs/testes.md`](docs/testes.md)).
 - Os testes de ponta a ponta rodam só no Chromium (Firefox e WebKit não foram testados).
 - Não foi comprovado que o nginx reencontra o backend quando ele é recriado com **outro IP**: no teste, o Docker devolveu o mesmo IP. Detalhes em [`docs/testes.md`](docs/testes.md).
 
