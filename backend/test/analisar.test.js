@@ -39,42 +39,105 @@ describe("POST /api/analisar", () => {
   after(() => servidor.close());
 
   describe("requisições válidas", () => {
-    test("responde 200 com o contrato documentado", async () => {
+    test("responde 200 com o contrato documentado (tokens, erros e resumo)", async () => {
       const r = await postar(base, { codigo: "int main() {\n    return 0;\n}" });
       assert.strictEqual(r.status, 200);
       assert.match(r.headers.get("content-type"), /application\/json/);
-      assert.deepStrictEqual(await r.json(), {
-        recebido: true,
-        mensagem: "Código recebido com sucesso.",
-        resultado: {
-          linhas: 3,
-          caracteres: 28,
-          analises: "As análises léxica e sintática serão implementadas nas próximas etapas.",
-        },
-      });
+      const corpo = await r.json();
+      assert.deepStrictEqual(Object.keys(corpo).sort(), [
+        "comentarios", "erros", "mensagem", "proximaEtapa", "recebido", "resumo", "sucesso", "tokens",
+      ]);
+      assert.strictEqual(corpo.recebido, true);
+      assert.strictEqual(corpo.sucesso, true);
+      assert.strictEqual(corpo.mensagem, "Análise léxica concluída: 9 tokens reconhecidos, nenhum erro léxico.");
+      assert.deepStrictEqual(corpo.erros, []);
+      assert.deepStrictEqual(corpo.tokens.slice(0, 2), [
+        { tipo: "PALAVRA_RESERVADA", lexema: "int", linha: 1, coluna: 1, descricao: "palavra reservada: tipo inteiro" },
+        { tipo: "IDENTIFICADOR", lexema: "main", linha: 1, coluna: 5, descricao: "identificador (nome escolhido pelo programador)" },
+      ]);
+      assert.deepStrictEqual(
+        corpo.tokens.map((t) => [t.lexema, t.linha, t.coluna]),
+        [["int", 1, 1], ["main", 1, 5], ["(", 1, 9], [")", 1, 10], ["{", 1, 12], ["return", 2, 5], ["0", 2, 12], [";", 2, 13], ["}", 3, 1]],
+      );
+      assert.strictEqual(corpo.resumo.linhas, 3);
+      assert.strictEqual(corpo.resumo.caracteres, 28);
+      assert.strictEqual(corpo.resumo.tokens, 9);
+      assert.match(corpo.proximaEtapa, /etapa 4/);
     });
 
-    test("aceita o exemplo em C do enunciado, mesmo fora do subconjunto MiniC", async () => {
+    test("o exemplo de resposta do enunciado é reproduzido", async () => {
+      const corpo = await (await postar(base, { codigo: "int numero = 10;" })).json();
+      assert.deepStrictEqual(
+        corpo.tokens.map(({ tipo, lexema, linha, coluna }) => ({ tipo, lexema, linha, coluna })),
+        [
+          { tipo: "PALAVRA_RESERVADA", lexema: "int", linha: 1, coluna: 1 },
+          { tipo: "IDENTIFICADOR", lexema: "numero", linha: 1, coluna: 5 },
+          { tipo: "OPERADOR", lexema: "=", linha: 1, coluna: 12 },
+          { tipo: "LITERAL_INTEIRO", lexema: "10", linha: 1, coluna: 14 },
+          { tipo: "DELIMITADOR", lexema: ";", linha: 1, coluna: 16 },
+        ],
+      );
+    });
+
+    test("erro léxico responde 200 com sucesso false, erros localizados e tokens válidos", async () => {
+      const r = await postar(base, { codigo: "int x;\nx = 10 @ 2;" });
+      assert.strictEqual(r.status, 200);
+      const corpo = await r.json();
+      assert.strictEqual(corpo.recebido, true);
+      assert.strictEqual(corpo.sucesso, false);
+      assert.deepStrictEqual(corpo.erros, [
+        {
+          tipo: "ERRO_LEXICO",
+          codigo: "CARACTERE_INVALIDO",
+          lexema: "@",
+          linha: 2,
+          coluna: 8,
+          mensagem: "Erro léxico na linha 2, coluna 8: caractere não reconhecido '@'.",
+          dica: "Verifique se ele faz parte do subconjunto suportado (veja a tabela de categorias do MiniC).",
+        },
+      ]);
+      assert.strictEqual(corpo.tokens.length, 8);
+      assert.strictEqual(corpo.resumo.erros, 1);
+    });
+
+    test("código C fora do MiniC é analisado e os trechos fora do escopo viram erros didáticos", async () => {
       const codigo = '#include <stdio.h> int main() { int numero = 10; printf("%d\\n", numero); return 0; }';
       const r = await postar(base, { codigo });
       assert.strictEqual(r.status, 200);
-      assert.strictEqual((await r.json()).recebido, true);
+      const corpo = await r.json();
+      assert.strictEqual(corpo.recebido, true);
+      assert.deepStrictEqual(corpo.erros.map((e) => e.codigo), ["DIRETIVA_FORA_DO_MINIC"]);
     });
 
-    test("aceita código com erros intencionais", async () => {
-      const r = await postar(base, { codigo: "int main( { x = = 3 @ }" });
-      assert.strictEqual(r.status, 200);
+    test("código com erros sintáticos, mas tokens válidos, é tokenizado com sucesso", async () => {
+      const corpo = await (await postar(base, { codigo: "int main( { x = = 3 }" })).json();
+      assert.strictEqual(corpo.sucesso, true);
+      assert.strictEqual(corpo.tokens.length, 9);
+    });
+
+    test("código com vários erros léxicos devolve todos", async () => {
+      const corpo = await (await postar(base, { codigo: "int main( { x = = 3 @ }\n x++; y = 1e5;" })).json();
+      assert.deepStrictEqual(corpo.erros.map((e) => e.codigo), ["CARACTERE_INVALIDO", "SIMBOLO_FORA_DO_MINIC", "NUMERO_MALFORMADO"]);
     });
 
     test("aceita caracteres especiais e conta acentos corretamente", async () => {
       const r = await postar(base, { codigo: "char c; c = 'ç'; /* → ✓ 🚀 */" });
       assert.strictEqual(r.status, 200);
-      assert.strictEqual((await r.json()).resultado.caracteres, 28);
+      const corpo = await r.json();
+      assert.strictEqual(corpo.resumo.caracteres, 28);
+      assert.deepStrictEqual(corpo.erros.map((e) => e.codigo), ["CARACTERE_FORA_DO_ASCII"]);
+      assert.strictEqual(corpo.comentarios.length, 1);
     });
 
     test("aceita Content-Type com charset", async () => {
       const r = await postar(base, { codigo: "int x;" }, { "Content-Type": "application/json; charset=utf-8" });
       assert.strictEqual(r.status, 200);
+    });
+
+    test("código no limite de tamanho é respondido", async () => {
+      const r = await postar(base, { codigo: "x;".repeat(LIMITE_CARACTERES / 2) });
+      assert.strictEqual(r.status, 200);
+      assert.strictEqual((await r.json()).resumo.tokens, LIMITE_CARACTERES);
     });
   });
 

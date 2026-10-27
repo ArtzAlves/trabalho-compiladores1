@@ -1,6 +1,7 @@
 // Aplicação Express do AnalisaC.
 // Etapa 1: verificação de saúde e a mensagem "Hello, World!".
 // Etapa 2: recebimento e validação do código-fonte (POST /api/analisar).
+// Etapa 3: POST /api/analisar devolve os tokens e os erros léxicos.
 //
 // criarApp recebe as dependências por parâmetro para que os testes possam
 // trocar o processamento (por exemplo, para simular um erro inesperado).
@@ -51,8 +52,9 @@ function criarApp({ processar = processarCodigo, registrarErro = console.error }
       return responderErro(res, validacao.status, validacao.erro);
     }
 
-    const { mensagem, resultado } = processar(validacao.codigo);
-    res.json({ recebido: true, mensagem, resultado });
+    // Erros léxicos fazem parte do resultado da análise (sucesso: false), e não
+    // de um pedido inválido: por isso a resposta continua sendo HTTP 200.
+    res.json({ recebido: true, ...processar(validacao.codigo) });
   });
 
   app.all("/api/analisar", (req, res) => {

@@ -1,6 +1,6 @@
 {
   "name": "analisac-backend",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "API do AnalisaC, simulador das análises sintáticas LL(1) e SLR(1) para o MiniC",
   "main": "src/server.js",
   "type": "commonjs",
