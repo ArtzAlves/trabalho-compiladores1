@@ -4,9 +4,10 @@
 import { EXEMPLOS } from "./exemplos.js";
 import { validarCodigo, contarTexto } from "./validacao.js";
 import { enviarCodigo, verificarServidor, MENSAGEM_INESPERADA } from "./api.js";
+import { mostrarLexico } from "./lexico.js";
 
 const TITULOS = {
-  sucesso: "Código recebido",
+  sucesso: "Análise léxica concluída",
   entrada: "Problema na entrada",
   requisicao: "Requisição inválida",
   comunicacao: "Falha de comunicação",
@@ -15,6 +16,7 @@ const TITULOS = {
 
 const TEXTO_BOTAO = "Analisar código";
 const TEXTO_BOTAO_ENVIANDO = "Enviando…";
+const TITULO_ERROS_LEXICOS = "Erros léxicos encontrados";
 
 export function iniciar({
   documento,
@@ -22,6 +24,7 @@ export function iniciar({
   verificar = verificarServidor,
   exemplos = EXEMPLOS,
   exemploInicial = exemplos[0]?.id,
+  relogio = globalThis,
 } = {}) {
   const $ = (id) => documento.getElementById(id);
   const formulario = $("formulario");
@@ -33,8 +36,10 @@ export function iniciar({
   const limpar = $("limpar");
   const resultado = $("resultado");
   const selo = $("selo-servidor");
+  const secaoAnalise = $("analise-lexica");
 
   let enviando = false;
+  let analise = null; // controle da seção de análise léxica em exibição
 
   function criar(tag, classe, texto) {
     const elemento = documento.createElement(tag);
@@ -60,29 +65,79 @@ export function iniciar({
     atualizarContagem();
   }
 
+  // Lista dos erros léxicos no painel de resultado, com um botão que leva ao trecho no código
+  function listarErros(dados) {
+    const erros = dados.erros ?? [];
+    const secao = criar("div", "erros-lexicos");
+    secao.append(criar("p", "erros-titulo", `Erros léxicos (${dados.resumo?.erros ?? erros.length})`));
+    const lista = criar("ol");
+    erros.forEach((erro, k) => {
+      const item = criar("li");
+      item.append(criar("p", "erro-mensagem", erro.mensagem));
+      if (erro.dica) item.append(criar("p", "erro-dica", `Dica: ${erro.dica}`));
+      const ver = criar("button", "link", "Ver no código");
+      ver.type = "button";
+      ver.setAttribute("aria-label", `Ver no código o erro da linha ${erro.linha}, coluna ${erro.coluna}`);
+      ver.addEventListener("click", () => {
+        const numero = analise?.passos.findIndex((p) => p.origem === "erro" && p.indice === k);
+        if (numero >= 0) analise.mostrarPasso(numero + 1);
+      });
+      item.append(ver);
+      lista.append(item);
+    });
+    secao.append(lista);
+    if (dados.resumo?.errosOmitidos > 0) {
+      secao.append(
+        criar(
+          "p",
+          "aviso-nota",
+          `Mais ${dados.resumo.errosOmitidos} erros não foram listados. Corrija os primeiros e analise de novo.`,
+        ),
+      );
+    }
+    return secao;
+  }
+
   // Sempre usa textContent: nada vindo do servidor é interpretado como HTML
   function mostrar({ tipo, mensagem, resultado: dados }) {
     const tipoConhecido = TITULOS[tipo] ? tipo : "inesperado";
+    const comErros = tipoConhecido === "sucesso" && dados?.sucesso === false;
     resultado.replaceChildren();
     resultado.dataset.tipo = tipoConhecido;
+    if (tipoConhecido === "sucesso") resultado.dataset.lexico = comErros ? "erros" : "ok";
+    else delete resultado.dataset.lexico;
 
-    const caixa = criar("div", `aviso aviso-${tipoConhecido}`);
-    caixa.append(criar("p", "aviso-titulo", TITULOS[tipoConhecido]));
+    const caixa = criar("div", `aviso aviso-${comErros ? "lexico" : tipoConhecido}`);
+    caixa.append(criar("p", "aviso-titulo", comErros ? TITULO_ERROS_LEXICOS : TITULOS[tipoConhecido]));
     caixa.append(criar("p", "aviso-mensagem", mensagem || MENSAGEM_INESPERADA));
 
     if (tipoConhecido === "sucesso" && dados) {
+      const resumo = dados.resumo ?? {};
       const lista = criar("dl", "medidas");
       for (const [rotulo, valor] of [
-        ["Linhas", dados.linhas],
-        ["Caracteres", dados.caracteres],
+        ["Linhas", resumo.linhas],
+        ["Caracteres", resumo.caracteres],
+        ["Tokens", resumo.tokens],
+        ["Comentários ignorados", resumo.comentarios],
+        ["Erros léxicos", resumo.erros],
       ]) {
         if (valor === undefined) continue;
         lista.append(criar("dt", null, rotulo), criar("dd", null, String(valor)));
       }
       caixa.append(lista);
-      if (dados.analises) caixa.append(criar("p", "aviso-nota", dados.analises));
+      if ((dados.erros ?? []).length > 0) caixa.append(listarErros(dados));
+      if (dados.proximaEtapa) caixa.append(criar("p", "aviso-nota", dados.proximaEtapa));
     }
     resultado.append(caixa);
+  }
+
+  // Mostra (ou esconde) a seção com o passo a passo, a tabela e a contagem de tokens
+  function mostrarAnalise(resposta, codigo) {
+    analise?.encerrar();
+    analise = null;
+    if (resposta.tipo === "sucesso" && resposta.resultado && secaoAnalise) {
+      analise = mostrarLexico({ documento, destino: secaoAnalise, dados: resposta.resultado, codigo, relogio });
+    }
   }
 
   function definirEnviando(valor) {
@@ -98,6 +153,7 @@ export function iniciar({
 
     const validacao = validarCodigo(codigo);
     if (!validacao.valido) {
+      mostrarAnalise({ tipo: "entrada" }, codigo);
       campo.setAttribute("aria-invalid", "true");
       mostrar({ tipo: "entrada", mensagem: validacao.mensagem });
       campo.focus();
@@ -107,8 +163,11 @@ export function iniciar({
 
     definirEnviando(true);
     try {
-      mostrar(await enviar(codigo));
+      const resposta = await enviar(codigo);
+      mostrarAnalise(resposta, codigo);
+      mostrar(resposta);
     } catch {
+      mostrarAnalise({ tipo: "inesperado" }, codigo);
       mostrar({ tipo: "inesperado", mensagem: MENSAGEM_INESPERADA });
     } finally {
       definirEnviando(false);
@@ -171,5 +230,5 @@ export function iniciar({
       selo.className = `selo ${ok ? "ok" : "erro"}`;
     });
 
-  return { analisar, carregarExemplo, verificacao };
+  return { analisar, carregarExemplo, verificacao, analise: () => analise };
 }

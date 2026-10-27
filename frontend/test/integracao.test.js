@@ -6,6 +6,7 @@ import assert from "node:assert";
 import { createRequire } from "node:module";
 import { enviarCodigo, verificarServidor } from "../public/js/api.js";
 import { EXEMPLOS } from "../public/js/exemplos.js";
+import { indexarCodigo, intervalo, montarPassos } from "../public/js/passos.js";
 
 const require = createRequire(import.meta.url);
 
@@ -34,11 +35,29 @@ test("healthcheck do backend real responde ok", { skip: pular }, async () => {
 });
 
 for (const exemplo of EXEMPLOS) {
-  test(`exemplo "${exemplo.id}" é recebido pelo backend real`, { skip: pular }, async () => {
+  test(`exemplo "${exemplo.id}" é analisado pelo backend real`, { skip: pular }, async () => {
     const r = await enviarCodigo(exemplo.codigo, { url: `${base}/api/analisar` });
     assert.strictEqual(r.tipo, "sucesso");
-    assert.strictEqual(r.resultado.linhas, exemplo.codigo.split("\n").length);
-    assert.strictEqual(r.resultado.caracteres, [...exemplo.codigo].length);
+    assert.strictEqual(r.resultado.resumo.linhas, exemplo.codigo.split("\n").length);
+    assert.strictEqual(r.resultado.resumo.caracteres, [...exemplo.codigo].length);
+    assert.strictEqual(r.resultado.sucesso, !exemplo.comErros);
+    assert.ok(r.resultado.tokens.length > 0);
+  });
+}
+
+// Frontend e backend precisam contar linhas e colunas do mesmo jeito: o trecho
+// que a interface destaca em cada posição tem de ser exatamente o lexema.
+for (const [nome, codigo] of [
+  ...EXEMPLOS.map((e) => [`exemplo ${e.id}`, e.codigo]),
+  ["CRLF, acentos e emoji", "int x; /* ç 🚀 */\r\nx = 'a' @ 2;\r\n\t// fim ç\r\n\"Olá\" x"],
+]) {
+  test(`posições do backend batem com o texto na interface: ${nome}`, { skip: pular }, async () => {
+    const r = await enviarCodigo(codigo, { url: `${base}/api/analisar` });
+    const indice = indexarCodigo(codigo);
+    for (const passo of montarPassos(r.resultado)) {
+      const { inicio, fim } = intervalo(passo, indice);
+      assert.strictEqual(indice.caracteres.slice(inicio, fim).join(""), passo.lexema, `${passo.linha}:${passo.coluna}`);
+    }
   });
 }
 
@@ -58,8 +77,8 @@ test("caracteres especiais chegam intactos (contagem confere dos dois lados)", {
   const codigo = "char c; c = 'ç'; /* → ✓ 🚀 \"\\ */\r\nint x;";
   const r = await enviarCodigo(codigo, { url: `${base}/api/analisar` });
   assert.strictEqual(r.tipo, "sucesso");
-  assert.strictEqual(r.resultado.caracteres, [...codigo].length);
-  assert.strictEqual(r.resultado.linhas, 2);
+  assert.strictEqual(r.resultado.resumo.caracteres, [...codigo].length);
+  assert.strictEqual(r.resultado.resumo.linhas, 2);
 });
 
 test("servidor desligado resulta em falha de comunicação", { skip: pular }, async () => {

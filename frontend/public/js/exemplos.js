@@ -1,6 +1,7 @@
 // Programas de exemplo exibidos no seletor da interface.
-// Todos usam construções do subconjunto MiniC (ver docs/minic.md), exceto o último,
-// que contém erros de propósito para as etapas de análise léxica e sintática.
+// Todos usam construções do subconjunto MiniC (ver docs/minic.md), exceto os
+// marcados com comErros, que contêm erros de propósito para demonstrar a
+// detecção de erros léxicos (etapa 3) e sintáticos (etapa 4).
 export const EXEMPLOS = [
   {
     id: "declaracao",
@@ -70,16 +71,58 @@ export const EXEMPLOS = [
 }`,
   },
   {
+    id: "comentarios",
+    titulo: "Comentários e constantes",
+    demonstra:
+      "Todas as categorias de token: constantes inteiras, reais e de caractere, operador >= e comentários de linha (//) e de bloco (/* */), que o scanner descarta.",
+    codigo: `int main() {
+    // Média de duas notas
+    float nota1;
+    float nota2;
+    float media;
+    char conceito;
+    nota1 = 7.5;
+    nota2 = 9.0; /* nota da prova final */
+    media = (nota1 + nota2) / 2;
+    if (media >= 7.0) {
+        conceito = 'A';
+    } else {
+        conceito = 'R';
+    }
+    return 0;
+}`,
+  },
+  {
     id: "com-erros",
     titulo: "Programa com erros intencionais",
+    comErros: true,
     demonstra:
-      "Entrada inválida de propósito: caractere desconhecido (@), expressão incompleta e ponto e vírgula ausente. Será usada para demonstrar a detecção de erros nas próximas etapas.",
+      "Entrada inválida de propósito: caractere desconhecido (@), que já é um erro léxico, e dois erros sintáticos (expressão incompleta e ponto e vírgula ausente), que só serão detectados na etapa 4.",
     codigo: `int main() {
     int x;
     x = 10 @ 2;
     if (x > ) {
         x = x + 1
     }
+    return 0;
+}`,
+  },
+  {
+    id: "erros-lexicos",
+    titulo: "Erros léxicos: C fora do MiniC",
+    comErros: true,
+    demonstra:
+      "Erros léxicos comuns de quem vem de C: #include, acento num nome, 007 (octal), ++, &&, número terminado em ponto e texto entre aspas duplas. Cada erro vem com uma dica de correção.",
+    codigo: `#include <stdio.h>
+int main() {
+    int contador;
+    float preço;
+    contador = 007;
+    contador++;
+    if (contador > 0 && contador != 10) {
+        contador = contador + 1.;
+    }
+    printf("fim");
     return 0;
 }`,
   },

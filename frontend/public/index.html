@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AnalisaC — simulador de análise sintática para MiniC</title>
-  <meta name="description" content="Software educacional de compiladores: entrada de programas MiniC (subconjunto de C) para as análises LL(1) e SLR(1).">
+  <meta name="description" content="Software educacional de compiladores: análise léxica passo a passo de programas MiniC (subconjunto de C), base para as análises LL(1) e SLR(1).">
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
@@ -55,14 +55,24 @@
         <h2 id="titulo-resultado">Resultado</h2>
       </div>
       <div id="resultado" role="status" aria-live="polite" aria-busy="false">
-        <p class="vazio">Escolha um exemplo ou escreva um programa e clique em <strong>Analisar código</strong>. A resposta do servidor aparecerá aqui.</p>
+        <p class="vazio">Escolha um exemplo ou escreva um programa e clique em <strong>Analisar código</strong>. Os tokens e os erros léxicos aparecerão aqui.</p>
       </div>
+
+      <details class="ajuda" id="ajuda">
+        <summary>O que o analisador léxico faz?</summary>
+        <p>O <strong>analisador léxico</strong> (ou <em>scanner</em>) é a primeira fase do compilador. Ele lê o código caractere a caractere e agrupa os caracteres em <strong>lexemas</strong>, os trechos de texto com significado, como <code>soma</code>, <code>=</code> ou <code>10</code>.</p>
+        <p>Cada lexema recebe uma categoria, e o par categoria + lexema forma um <strong>token</strong>. A regra que diz quais textos pertencem a uma categoria é o <strong>padrão</strong>: um identificador, por exemplo, é uma letra ou <code>_</code> seguida de letras, dígitos ou <code>_</code>.</p>
+        <p>Em <code>soma = soma + 1;</code> há 6 tokens: <code>soma</code> (identificador), <code>=</code> (operador), <code>soma</code> (identificador), <code>+</code> (operador), <code>1</code> (literal inteiro) e <code>;</code> (delimitador). Espaços e comentários só separam lexemas e não viram tokens.</p>
+        <p><strong>Passo a passo:</strong> depois de analisar, use os botões da seção <em>Passo a passo do scanner</em>, ou clique no código analisado e use as setas <kbd>←</kbd> <kbd>→</kbd> e as teclas <kbd>Home</kbd> e <kbd>End</kbd>. Clicar num token, no código ou na tabela, leva até ele.</p>
+      </details>
     </section>
+
+    <section class="painel painel-analise" id="analise-lexica" aria-labelledby="titulo-analise" hidden></section>
   </main>
 
   <footer class="rodape">
     <span>Servidor: <span id="selo-servidor" class="selo">consultando…</span></span>
-    <span>Etapa 2 — entrada de código. As análises léxica e sintática chegam nas próximas etapas.</span>
+    <span>Etapa 3 — análise léxica. A análise sintática (LL(1) e SLR(1)) chega na etapa 4.</span>
   </footer>
 
   <script type="module" src="js/main.js"></script>

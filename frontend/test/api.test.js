@@ -19,6 +19,16 @@ function fetchFalso(resposta) {
   return { buscar, chamadas };
 }
 
+// Resposta de sucesso no contrato da etapa 3 (análise léxica)
+const ANALISE = {
+  sucesso: true,
+  tokens: [{ tipo: "IDENTIFICADOR", lexema: "x", linha: 1, coluna: 1, descricao: "identificador" }],
+  erros: [],
+  comentarios: [],
+  resumo: { linhas: 1, caracteres: 1, tokens: 1, erros: 0, errosOmitidos: 0, comentarios: 0, porCategoria: {} },
+  proximaEtapa: "A análise sintática chega na etapa 4.",
+};
+
 const json = (status, corpo) => new Response(JSON.stringify(corpo), {
   status,
   headers: { "Content-Type": "application/json" },
@@ -26,7 +36,7 @@ const json = (status, corpo) => new Response(JSON.stringify(corpo), {
 
 test("envia POST /api/analisar com JSON {codigo} e cabeçalho correto", async () => {
   const codigo = 'int main() {\n  printf("%d\\n", 1); // ç 🚀 "aspas" \\ \t\n}';
-  const { buscar, chamadas } = fetchFalso(json(200, { recebido: true, mensagem: "ok", resultado: {} }));
+  const { buscar, chamadas } = fetchFalso(json(200, { recebido: true, mensagem: "ok", ...ANALISE }));
   await enviarCodigo(codigo, { fetch: buscar });
 
   assert.strictEqual(chamadas.length, 1);
@@ -37,14 +47,30 @@ test("envia POST /api/analisar com JSON {codigo} e cabeçalho correto", async ()
   assert.deepStrictEqual(JSON.parse(chamadas[0].opcoes.body), { codigo });
 });
 
-test("resposta 200 vira tipo sucesso com o resultado do backend", async () => {
-  const resultado = { linhas: 2, caracteres: 10, analises: "depois" };
-  const { buscar } = fetchFalso(json(200, { recebido: true, mensagem: "Código recebido com sucesso.", resultado }));
-  assert.deepStrictEqual(await enviarCodigo("int x;", { fetch: buscar }), {
-    tipo: "sucesso",
-    mensagem: "Código recebido com sucesso.",
-    resultado,
-  });
+test("resposta 200 vira tipo sucesso com a análise léxica em resultado", async () => {
+  const mensagem = "Análise léxica concluída: 1 token reconhecido, nenhum erro léxico.";
+  const { buscar } = fetchFalso(json(200, { recebido: true, mensagem, ...ANALISE }));
+  assert.deepStrictEqual(await enviarCodigo("x", { fetch: buscar }), { tipo: "sucesso", mensagem, resultado: ANALISE });
+});
+
+test("erros léxicos chegam como sucesso da comunicação, com resultado.sucesso false", async () => {
+  const erro = { tipo: "ERRO_LEXICO", codigo: "CARACTERE_INVALIDO", lexema: "@", linha: 1, coluna: 1, mensagem: "m", dica: "d" };
+  const { buscar } = fetchFalso(json(200, { recebido: true, mensagem: "com erros", ...ANALISE, sucesso: false, erros: [erro] }));
+  const r = await enviarCodigo("@", { fetch: buscar });
+  assert.strictEqual(r.tipo, "sucesso");
+  assert.strictEqual(r.resultado.sucesso, false);
+  assert.deepStrictEqual(r.resultado.erros, [erro]);
+});
+
+test("resposta 200 sem as listas de tokens e erros vira tipo inesperado", async () => {
+  for (const corpo of [
+    { recebido: true, mensagem: "Código recebido com sucesso.", resultado: { linhas: 1 } }, // contrato da etapa 2
+    { recebido: true, mensagem: "x", tokens: [] },
+    { recebido: true, mensagem: "x", tokens: "não é lista", erros: [] },
+  ]) {
+    const { buscar } = fetchFalso(json(200, corpo));
+    assert.strictEqual((await enviarCodigo("x", { fetch: buscar })).tipo, "inesperado");
+  }
 });
 
 test("erro de entrada do backend mantém tipo, código e mensagem", async () => {

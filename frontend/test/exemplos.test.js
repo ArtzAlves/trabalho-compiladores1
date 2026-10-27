@@ -23,7 +23,7 @@ test("cada exemplo tem id único, título, descrição e código", () => {
   }
 });
 
-for (const exemplo of EXEMPLOS.filter((e) => e.id !== "com-erros")) {
+for (const exemplo of EXEMPLOS.filter((e) => !e.comErros)) {
   test(`exemplo "${exemplo.id}" usa só construções do MiniC`, () => {
     assert.match(exemplo.codigo, /^int main\(\) \{\n/);
     assert.match(exemplo.codigo, /return 0;\n\}$/);
@@ -38,6 +38,27 @@ test("o exemplo com erros contém os erros que a descrição promete", () => {
   assert.match(codigo, /@/);
   assert.match(codigo, /x > \)/);
   assert.match(codigo, /x = x \+ 1\n/); // sem ponto e vírgula
+});
+
+test("há um exemplo de erros léxicos com os trechos de C que a descrição promete", () => {
+  const { codigo, comErros } = buscarExemplo("erros-lexicos");
+  assert.strictEqual(comErros, true);
+  for (const trecho of ["#include", "preço", "007", "++", "&&", "1.;", '"fim"']) {
+    assert.ok(codigo.includes(trecho), `falta ${trecho}`);
+  }
+});
+
+test("o exemplo de comentários usa comentários de linha e de bloco e constantes de todos os tipos", () => {
+  const { codigo } = buscarExemplo("comentarios");
+  assert.match(codigo, /\/\/ /);
+  assert.match(codigo, /\/\*.*\*\//);
+  assert.match(codigo, /\d+\.\d+/);
+  assert.match(codigo, /'[A-Z]'/);
+  assert.match(codigo, /= \(nota1/);
+});
+
+test("só os exemplos marcados com comErros têm erros de propósito", () => {
+  assert.deepStrictEqual(EXEMPLOS.filter((e) => e.comErros).map((e) => e.id), ["com-erros", "erros-lexicos"]);
 });
 
 test("buscarExemplo devolve undefined para id desconhecido", () => {

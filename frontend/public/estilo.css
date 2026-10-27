@@ -235,9 +235,192 @@ button.secundario:hover { background: var(--vinho-claro); }
 .selo.ok { background: var(--verde); color: #fff; }
 .selo.erro { background: var(--vinho); color: #fff; }
 
+/* Resultado da análise léxica (painel da direita) */
+.aviso-lexico { border-color: var(--ambar); }
+.aviso-lexico .aviso-titulo { color: var(--ambar); }
+
+.erros-lexicos { margin-top: 16px; }
+.erros-titulo {
+  margin: 0 0 6px;
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--ambar);
+}
+.erros-lexicos ol { margin: 0; padding-left: 1.3em; }
+.erros-lexicos li { margin-bottom: 10px; }
+.erro-mensagem { margin: 0; line-height: 1.45; }
+.erro-dica { margin: 2px 0 0; color: var(--cinza); font-size: 0.92rem; line-height: 1.45; }
+
+button.link {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--vinho);
+  text-decoration: underline;
+  font-size: 0.88rem;
+}
+button.link:hover { background: none; color: #5f1a28; }
+
+/* Tutorial curto */
+.ajuda {
+  margin-top: 14px;
+  padding: 10px 16px;
+  border: 1px solid var(--linha);
+  border-radius: 4px;
+  background: #fff;
+  line-height: 1.5;
+}
+.ajuda summary { cursor: pointer; color: var(--vinho); font-family: var(--sans); font-size: 0.95rem; }
+.ajuda p { margin: 10px 0 0; font-size: 0.95rem; }
+code { font-family: var(--mono); font-size: 0.9em; }
+
+/* Seção de análise léxica (largura total) */
+.painel-analise { grid-column: 1 / -1; }
+.grade-analise {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.painel-analise h3 { margin: 0 0 8px; font-size: 1.08rem; font-weight: normal; color: var(--vinho); }
+.painel-analise section { min-width: 0; }
+
+.controles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.controles button { min-height: 40px; padding: 6px 12px; }
+.controles .velocidade { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; }
+.controles select { min-height: 40px; }
+.contador { margin-left: auto; font-family: var(--sans); font-size: 0.85rem; color: var(--cinza); }
+
+/* Visor do código analisado: números de linha + código */
+.visor {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  max-height: 440px;
+  overflow: auto;
+  border: 1px solid var(--linha);
+  border-left: 4px solid var(--vinho);
+  border-radius: 0 4px 4px 0;
+  background: #fff;
+}
+.visor pre {
+  margin: 0;
+  padding: 12px 14px;
+  font-family: var(--mono);
+  font-size: 0.92rem;
+  line-height: 1.6;
+  tab-size: 4;
+  white-space: pre;
+}
+.visor .numeros { color: #9a8f86; text-align: right; background: var(--areia); user-select: none; padding-right: 10px; }
+
+/* Cores por categoria (a categoria também aparece por escrito na tabela e na explicação) */
+.tk { border-radius: 2px; }
+.tk-reservada { color: var(--vinho); font-weight: bold; }
+.tk-identificador { color: #1d4f91; }
+.tk-inteiro { color: #23663a; }
+.tk-real { color: #0f6464; }
+.tk-caractere { color: #8a4b00; }
+.tk-operador { color: #5b2c83; }
+.tk-delimitador { color: #3f3a36; }
+.tk-comentario { color: #6f655e; font-style: italic; }
+.tk-erro { color: #a3271f; background: #fbe3e1; text-decoration: underline wavy #a3271f; text-underline-offset: 3px; }
+
+.fonte .tk { cursor: pointer; }
+.fonte .tk.pendente { opacity: 0.35; }
+.fonte .tk.atual { outline: 2px solid var(--vinho); outline-offset: 1px; background: #fff3c4; }
+
+.explicacao {
+  min-height: 140px;
+  margin-top: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--linha);
+  border-radius: 4px;
+  background: var(--papel);
+  line-height: 1.5;
+}
+.explicacao p { margin: 0 0 8px; font-size: 0.95rem; }
+.explicacao p:last-child { margin-bottom: 0; }
+.explicacao-titulo { font-family: var(--sans); font-weight: 600; }
+.selo-categoria {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid currentColor;
+  background: #fff;
+  font-family: var(--sans);
+  font-size: 0.82rem;
+}
+.leitura kbd { margin-right: 3px; font-size: 0.9rem; padding: 1px 5px; }
+.rotulo-leitura { color: var(--cinza); font-size: 0.88rem; }
+.nota { color: var(--cinza); font-style: italic; font-size: 0.92rem; }
+
+/* Tabela de tokens */
+.rolagem {
+  position: relative;
+  max-height: 520px;
+  overflow: auto;
+  border: 1px solid var(--linha);
+  border-radius: 4px;
+  background: #fff;
+}
+.tabela-tokens table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: 0.86rem; }
+.tabela-tokens th {
+  position: sticky;
+  top: 0;
+  padding: 7px 8px;
+  background: var(--areia);
+  text-align: left;
+  font-weight: 600;
+  border-bottom: 1px solid var(--linha);
+}
+.tabela-tokens td { padding: 5px 8px; border-bottom: 1px solid #eee6da; vertical-align: top; }
+.tabela-tokens td.numero { font-family: var(--mono); color: var(--cinza); text-align: right; }
+.tabela-tokens td code { font-size: 0.95rem; }
+.tabela-tokens .descricao-token { color: var(--cinza); }
+.tabela-tokens tbody tr { cursor: pointer; }
+.tabela-tokens tbody tr:hover { background: var(--papel); }
+.tabela-tokens tbody tr.atual { background: #fff3c4; box-shadow: inset 4px 0 0 var(--vinho); }
+
+/* Contagem por categoria / legenda */
+.contagem-categorias { margin-top: 22px; }
+.legenda-categorias { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.legenda-categorias li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border: 1px solid var(--linha);
+  border-radius: 4px;
+  background: #fff;
+  font-family: var(--sans);
+  font-size: 0.86rem;
+}
+.amostra { font-family: var(--mono); padding: 0 4px; border: 1px solid var(--linha); background: var(--papel); }
+.legenda-categorias .complemento { color: var(--cinza); font-size: 0.8rem; }
+
+/* Sequência de tokens */
+.fluxo { margin-top: 22px; }
+.fluxo .nota { margin: 0 0 8px; }
+.fluxo-tokens {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--linha);
+  border-radius: 4px;
+  background: #fff;
+  line-height: 2;
+  max-height: 260px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.fluxo-tokens code { white-space: nowrap; }
+
 @media (max-width: 860px) {
   .topo, .area, .rodape { padding-left: 16px; padding-right: 16px; }
   .area { grid-template-columns: minmax(0, 1fr); }
   .linguagem { text-align: left; }
   textarea { min-height: 300px; }
+  .grade-analise { grid-template-columns: minmax(0, 1fr); }
+  .contador { margin-left: 0; width: 100%; }
+  .visor { max-height: 360px; }
+  .rolagem { max-height: 420px; }
 }

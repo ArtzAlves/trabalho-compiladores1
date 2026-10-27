@@ -3,6 +3,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { JSDOM } from "jsdom";
 import { iniciar } from "../public/js/interface.js";
 import { EXEMPLOS } from "../public/js/exemplos.js";
@@ -10,22 +11,25 @@ import { MENSAGEM_COMUNICACAO, MENSAGEM_INESPERADA } from "../public/js/api.js";
 
 const HTML = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 
-const SUCESSO = {
-  tipo: "sucesso",
-  mensagem: "Código recebido com sucesso.",
-  resultado: { linhas: 3, caracteres: 20, analises: "As análises virão nas próximas etapas." },
-};
+// As respostas de sucesso são geradas pelo mesmo processamento do backend
+// (backend/src/processamento.js, que não depende do Express), para que tokens e
+// posições correspondam ao código enviado em cada teste.
+const { processarCodigo } = createRequire(import.meta.url)("../../backend/src/processamento.js");
+function respostaPara(codigo) {
+  const { mensagem, ...resultado } = processarCodigo(codigo);
+  return { tipo: "sucesso", mensagem, resultado };
+}
 
 // Deixa as promessas pendentes (envio, verificação do servidor) terminarem
 const aguardar = () => new Promise((ok) => setTimeout(ok, 0));
 
-function montar({ resposta = SUCESSO, enviar, verificar = async () => true, exemploInicial } = {}) {
+function montar({ resposta, enviar, verificar = async () => true, exemploInicial } = {}) {
   const dom = new JSDOM(HTML);
   const documento = dom.window.document;
   const enviados = [];
   const enviarPadrao = async (codigo) => {
     enviados.push(codigo);
-    return resposta;
+    return resposta ?? respostaPara(codigo);
   };
   const opcoes = { documento, enviar: enviar ?? enviarPadrao, verificar };
   if (exemploInicial !== undefined) opcoes.exemploInicial = exemploInicial;
@@ -57,6 +61,7 @@ function montar({ resposta = SUCESSO, enviar, verificar = async () => true, exem
       ui.botao.click();
       await aguardar();
     },
+    analise: $("analise-lexica"),
     titulo: () => ui.resultado.querySelector(".aviso-titulo")?.textContent,
     mensagem: () => ui.resultado.querySelector(".aviso-mensagem")?.textContent,
   };
@@ -214,14 +219,19 @@ describe("edição e envio do código", () => {
   });
 
   test("sucesso mostra título, mensagem e medidas devolvidas pelo backend", async () => {
-    const ui = montar();
+    const ui = montar({ exemploInicial: "" });
+    ui.digitar("int x;\n// fim");
     await ui.clicarAnalisar();
     assert.strictEqual(ui.resultado.dataset.tipo, "sucesso");
-    assert.strictEqual(ui.titulo(), "Código recebido");
-    assert.strictEqual(ui.mensagem(), "Código recebido com sucesso.");
+    assert.strictEqual(ui.resultado.dataset.lexico, "ok");
+    assert.strictEqual(ui.titulo(), "Análise léxica concluída");
+    assert.strictEqual(ui.mensagem(), "Análise léxica concluída: 3 tokens reconhecidos, nenhum erro léxico.");
     const medidas = [...ui.resultado.querySelectorAll(".medidas dt, .medidas dd")].map((e) => e.textContent);
-    assert.deepStrictEqual(medidas, ["Linhas", "3", "Caracteres", "20"]);
-    assert.match(ui.resultado.textContent, /próximas etapas/);
+    assert.deepStrictEqual(medidas, [
+      "Linhas", "2", "Caracteres", "13", "Tokens", "3", "Comentários ignorados", "1", "Erros léxicos", "0",
+    ]);
+    assert.strictEqual(ui.resultado.querySelector(".erros-lexicos"), null);
+    assert.match(ui.resultado.textContent, /sintática.*etapa 4/);
   });
 
   test("Ctrl+Enter na área de código envia", async () => {
@@ -244,7 +254,7 @@ describe("edição e envio do código", () => {
     const ui = montar({
       enviar: (codigo) => {
         enviados.push(codigo);
-        return new Promise((ok) => (liberar = () => ok(SUCESSO)));
+        return new Promise((ok) => (liberar = () => ok(respostaPara(codigo))));
       },
     });
     ui.botao.click();
@@ -340,7 +350,7 @@ describe("validações e mensagens de erro", () => {
   });
 
   test("é possível tentar de novo depois de uma falha de comunicação", async () => {
-    const respostas = [{ tipo: "comunicacao", mensagem: MENSAGEM_COMUNICACAO }, SUCESSO];
+    const respostas = [{ tipo: "comunicacao", mensagem: MENSAGEM_COMUNICACAO }, respostaPara("int x;")];
     const ui = montar({ enviar: async () => respostas.shift() });
     await ui.clicarAnalisar();
     assert.strictEqual(ui.resultado.dataset.tipo, "comunicacao");
@@ -371,6 +381,28 @@ describe("validações e mensagens de erro", () => {
     assert.strictEqual(ui.mensagem(), '<img src=x onerror="alert(1)">');
   });
 
+  test("uma resposta sem sucesso esconde a análise léxica anterior", async () => {
+    let falhar = false;
+    const ui = montar({
+      enviar: async (codigo) => (falhar ? { tipo: "comunicacao", mensagem: MENSAGEM_COMUNICACAO } : respostaPara(codigo)),
+    });
+    await ui.clicarAnalisar();
+    assert.strictEqual(ui.analise.hidden, false);
+    falhar = true;
+    await ui.clicarAnalisar();
+    assert.strictEqual(ui.analise.hidden, true);
+    assert.strictEqual(ui.analise.children.length, 0);
+  });
+
+  test("entrada vazia também esconde a análise anterior", async () => {
+    const ui = montar();
+    await ui.clicarAnalisar();
+    assert.strictEqual(ui.analise.hidden, false);
+    ui.digitar("");
+    await ui.clicarAnalisar();
+    assert.strictEqual(ui.analise.hidden, true);
+  });
+
   test("uma nova resposta substitui a anterior na área de resultados", async () => {
     const ui = montar();
     ui.digitar("");
@@ -379,5 +411,86 @@ describe("validações e mensagens de erro", () => {
     await ui.clicarAnalisar();
     assert.strictEqual(ui.resultado.querySelectorAll(".aviso").length, 1);
     assert.strictEqual(ui.resultado.dataset.tipo, "sucesso");
+  });
+});
+
+describe("análise léxica na tela", () => {
+  test("antes de analisar, a seção de análise fica escondida e o tutorial está disponível", () => {
+    const ui = montar();
+    assert.strictEqual(ui.analise.hidden, true);
+    const ajuda = ui.documento.getElementById("ajuda");
+    assert.strictEqual(ajuda.tagName, "DETAILS");
+    assert.match(ajuda.textContent, /lexema/);
+    assert.match(ajuda.textContent, /token/);
+    assert.match(ajuda.textContent, /padrão/);
+  });
+
+  test("depois de analisar, a seção mostra o passo a passo, a tabela, a contagem e a sequência", async () => {
+    const ui = montar({ exemploInicial: "laco" });
+    await ui.clicarAnalisar();
+    assert.strictEqual(ui.analise.hidden, false);
+    for (const seletor of [".passo-a-passo", ".visor", ".tabela-tokens table", ".legenda-categorias", ".fluxo-tokens"]) {
+      assert.ok(ui.analise.querySelector(seletor), seletor);
+    }
+    assert.strictEqual(ui.analise.querySelectorAll("tbody tr").length, 69);
+  });
+
+  test("erros léxicos: título próprio, mensagens com dica e localização", async () => {
+    const ui = montar({ exemploInicial: "" });
+    ui.digitar("int x;\nx = 10 @ 2;");
+    await ui.clicarAnalisar();
+    assert.strictEqual(ui.resultado.dataset.tipo, "sucesso");
+    assert.strictEqual(ui.resultado.dataset.lexico, "erros");
+    assert.strictEqual(ui.titulo(), "Erros léxicos encontrados");
+    assert.ok(ui.resultado.querySelector(".aviso-lexico"));
+    const itens = [...ui.resultado.querySelectorAll(".erros-lexicos li")];
+    assert.strictEqual(itens.length, 1);
+    assert.strictEqual(
+      itens[0].querySelector(".erro-mensagem").textContent,
+      "Erro léxico na linha 2, coluna 8: caractere não reconhecido '@'.",
+    );
+    assert.match(itens[0].querySelector(".erro-dica").textContent, /^Dica: /);
+  });
+
+  test("todos os erros do exemplo de erros léxicos aparecem na lista", async () => {
+    const ui = montar({ exemploInicial: "erros-lexicos" });
+    await ui.clicarAnalisar();
+    assert.strictEqual(ui.resultado.querySelectorAll(".erros-lexicos li").length, 7);
+    assert.match(ui.resultado.querySelector(".erros-titulo").textContent, /\(7\)/);
+  });
+
+  test("“Ver no código” leva o passo a passo até o erro", async () => {
+    const ui = montar({ exemploInicial: "" });
+    ui.digitar("a @ b");
+    await ui.clicarAnalisar();
+    ui.resultado.querySelector(".erros-lexicos button").click();
+    const atual = ui.analise.querySelector(".fonte .tk.atual");
+    assert.strictEqual(atual.textContent, "@");
+    assert.ok(atual.classList.contains("tk-erro"));
+    assert.match(ui.analise.querySelector(".explicacao").textContent, /caractere não reconhecido/);
+  });
+
+  test("erros omitidos pelo limite são avisados", async () => {
+    const ui = montar({ exemploInicial: "" });
+    ui.digitar("@".repeat(105));
+    await ui.clicarAnalisar();
+    assert.strictEqual(ui.resultado.querySelectorAll(".erros-lexicos li").length, 100);
+    assert.match(ui.resultado.textContent, /Mais 5 erros não foram listados/);
+  });
+
+  test("mensagens de erro do servidor entram como texto, nunca como HTML", async () => {
+    const ui = montar({ exemploInicial: "" });
+    ui.digitar("<img src=x onerror=alert(1)>");
+    await ui.clicarAnalisar();
+    assert.strictEqual(ui.documento.querySelector("img"), null);
+    assert.match(ui.analise.querySelector(".fonte").textContent, /<img src=x/);
+  });
+
+  test("a análise mostra o código enviado, mesmo que ele seja editado depois", async () => {
+    const ui = montar({ exemploInicial: "" });
+    ui.digitar("int enviado;");
+    await ui.clicarAnalisar();
+    ui.digitar("int editado;");
+    assert.strictEqual(ui.analise.querySelector(".fonte").textContent, "int enviado;");
   });
 });

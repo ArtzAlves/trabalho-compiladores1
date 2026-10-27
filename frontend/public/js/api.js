@@ -2,7 +2,9 @@
 // do Docker Compose, então o navegador usa sempre caminhos relativos.
 //
 // enviarCodigo nunca lança exceção: devolve um objeto com "tipo", que é um de
-//   "sucesso"     → o backend recebeu o código;
+//   "sucesso"     → o backend recebeu e analisou o código. Em "resultado" vêm
+//                   sucesso, tokens, erros, comentarios, resumo e proximaEtapa;
+//                   erros léxicos também chegam aqui (resultado.sucesso = false);
 //   "entrada"     → o backend recusou o código informado (vazio, em branco, grande demais);
 //   "requisicao"  → o pedido não seguiu o contrato da API;
 //   "comunicacao" → não houve resposta utilizável do servidor;
@@ -44,8 +46,11 @@ export async function enviarCodigo(
     clearTimeout(cronometro);
   }
 
-  if (resposta.ok && corpo?.recebido === true) {
-    return { tipo: "sucesso", mensagem: corpo.mensagem, resultado: corpo.resultado ?? {} };
+  // A resposta de sucesso precisa trazer as listas da análise léxica; sem elas,
+  // a interface não teria o que mostrar e trata a resposta como inesperada.
+  if (resposta.ok && corpo?.recebido === true && Array.isArray(corpo.tokens) && Array.isArray(corpo.erros)) {
+    const { recebido, mensagem, ...resultado } = corpo;
+    return { tipo: "sucesso", mensagem, resultado };
   }
   const erro = corpo?.erro;
   if (erro && typeof erro.mensagem === "string" && ["entrada", "requisicao"].includes(erro.tipo)) {
