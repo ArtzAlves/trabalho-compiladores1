@@ -31,15 +31,16 @@ test("a tela identifica o sistema, a linguagem e mostra o servidor conectado", a
 });
 
 for (const exemplo of EXEMPLOS) {
-  test(`o exemplo "${exemplo.titulo}" é carregado, enviado e recebido`, async ({ page }) => {
+  test(`o exemplo "${exemplo.titulo}" é carregado, enviado e analisado`, async ({ page }) => {
     const envios = vigiarEnvios(page);
     await page.getByLabel("Exemplo").selectOption(exemplo.id);
     await expect(campo(page)).toHaveValue(exemplo.codigo);
     await expect(page.locator("#descricao-exemplo")).toHaveText(exemplo.demonstra);
 
     await botao(page).click();
-    await expect(resultado(page)).toContainText("Código recebido com sucesso.");
-    await expect(resultado(page).locator(".medidas")).toContainText(String(exemplo.codigo.split("\n").length));
+    await expect(resultado(page)).toContainText(exemplo.comErros ? "Erros léxicos encontrados" : "Análise léxica concluída");
+    await expect(resultado(page).locator(".medidas dd").first()).toHaveText(String(exemplo.codigo.split("\n").length));
+    await expect(page.locator("#analise-lexica .tabela-tokens tbody tr").first()).toBeVisible();
     expect(envios).toEqual([{ codigo: exemplo.codigo }]);
   });
 }
@@ -56,7 +57,7 @@ test("fluxo completo: escolher exemplo, editar e analisar o código editado", as
   await expect(page.getByLabel("Exemplo")).toHaveValue("");
 
   await botao(page).click();
-  await expect(resultado(page)).toContainText("Código recebido");
+  await expect(resultado(page)).toContainText("Análise léxica concluída");
   expect(envios).toEqual([{ codigo: editado }]);
   await expect(campo(page)).toHaveValue(editado);
 });
@@ -71,7 +72,10 @@ test("caracteres especiais chegam ao backend e são contados corretamente", asyn
   const codigo = "char c;\nc = 'ç'; /* → ✓ 🚀 \"aspas\" \\ <tag> */";
   await campo(page).fill(codigo);
   await botao(page).click();
-  await expect(resultado(page)).toContainText("Código recebido");
+  // 'ç' não cabe num char de C: é um erro léxico, mas o texto chega intacto
+  await expect(resultado(page)).toContainText("Erros léxicos encontrados");
+  await expect(resultado(page)).toContainText("'ç' não cabe num char");
+  await expect(page.locator("#analise-lexica .fonte")).toHaveText(codigo);
   await expect(resultado(page).locator(".medidas dd").nth(0)).toHaveText("2");
   await expect(resultado(page).locator(".medidas dd").nth(1)).toHaveText(String([...codigo].length));
 });
@@ -79,7 +83,7 @@ test("caracteres especiais chegam ao backend e são contados corretamente", asyn
 test("Ctrl+Enter envia o código", async ({ page }) => {
   await campo(page).click();
   await page.keyboard.press("Control+Enter");
-  await expect(resultado(page)).toContainText("Código recebido");
+  await expect(resultado(page)).toContainText("Análise léxica concluída");
 });
 
 test("entrada vazia mostra orientação e não faz requisição", async ({ page }) => {
@@ -128,7 +132,7 @@ test("falha de rede mostra falha de comunicação e mantém a interface utilizá
   // Quando a rede volta, o mesmo código pode ser reenviado
   await page.unroute("**/api/analisar");
   await botao(page).click();
-  await expect(resultado(page)).toContainText("Código recebido");
+  await expect(resultado(page)).toContainText("Análise léxica concluída");
 });
 
 test("página de erro 502 do proxy é tratada como falha de comunicação", async ({ page }) => {

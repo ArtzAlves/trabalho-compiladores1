@@ -40,6 +40,9 @@ curl -fsS "$URL/api/saude" | grep -q '"status":"ok"'
 curl -fsS "$URL/api/ola" | grep -q "Hello, World!"
 echo "  ok: rotas da etapa 1"
 conferir_post "código válido" '{"codigo":"int main() {\n    return 0;\n}"}' 200 '"recebido":true'
+conferir_post "análise léxica: token com linha e coluna" '{"codigo":"int numero = 10;"}' 200 '{"tipo":"IDENTIFICADOR","lexema":"numero","linha":1,"coluna":5'
+conferir_post "análise léxica: sucesso sem erros" '{"codigo":"int x;"}' 200 '"sucesso":true'
+conferir_post "erro léxico localizado" '{"codigo":"x = 10 @ 2;"}' 200 '"codigo":"CARACTERE_INVALIDO","lexema":"@","linha":1,"coluna":8'
 conferir_post "código vazio" '{"codigo":""}' 400 'CODIGO_VAZIO'
 conferir_post "código só com espaços" '{"codigo":"   "}' 400 'CODIGO_EM_BRANCO'
 conferir_post "campo ausente" '{}' 400 'CAMPO_AUSENTE'

@@ -50,6 +50,9 @@ $api = Invoke-RestMethod "$Url/api/ola"
 if ($api.mensagem -ne "Hello, World!") { throw "A API não retornou Hello, World!" }
 Write-Host "  ok: rotas da etapa 1"
 ConferirPost "código válido" '{"codigo":"int main() {\n    return 0;\n}"}' 200 '"recebido":true'
+ConferirPost "análise léxica: token com linha e coluna" '{"codigo":"int numero = 10;"}' 200 '{"tipo":"IDENTIFICADOR","lexema":"numero","linha":1,"coluna":5'
+ConferirPost "análise léxica: sucesso sem erros" '{"codigo":"int x;"}' 200 '"sucesso":true'
+ConferirPost "erro léxico localizado" '{"codigo":"x = 10 @ 2;"}' 200 '"codigo":"CARACTERE_INVALIDO","lexema":"@","linha":1,"coluna":8'
 ConferirPost "código vazio" '{"codigo":""}' 400 "CODIGO_VAZIO"
 ConferirPost "código só com espaços" '{"codigo":"   "}' 400 "CODIGO_EM_BRANCO"
 ConferirPost "campo ausente" '{}' 400 "CAMPO_AUSENTE"

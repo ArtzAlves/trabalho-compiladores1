@@ -1,6 +1,6 @@
 {
   "name": "analisac-e2e",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Testes de ponta a ponta do AnalisaC, executados contra o Docker Compose em execução",
   "type": "module",
   "private": true,
