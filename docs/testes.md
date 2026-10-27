@@ -6,6 +6,7 @@ Este arquivo registra as execuções relevantes dos testes automatizados durante
 
 | Suíte | Local | Ferramenta | Tipo | Comando |
 | --- | --- | --- | --- | --- |
+| Backend — scanner (etapa 3) | `backend/test/scanner.test.js` | `node --test` | Unitário | `cd backend && npm test` |
 | Backend — rotas da etapa 1 | `backend/test/api.test.js` | `node --test` | Endpoints / regressão | `cd backend && npm test` |
 | Backend — validação | `backend/test/validacao.test.js` | `node --test` | Unitário | `cd backend && npm test` |
 | Backend — processamento | `backend/test/processamento.test.js` | `node --test` | Unitário | `cd backend && npm test` |
@@ -13,12 +14,79 @@ Este arquivo registra as execuções relevantes dos testes automatizados durante
 | Frontend — validação | `frontend/test/validacao.test.js` | `node --test` | Unitário | `cd frontend && npm test` |
 | Frontend — comunicação | `frontend/test/api.test.js` | `node --test` | Unitário (fetch simulado) | `cd frontend && npm test` |
 | Frontend — exemplos | `frontend/test/exemplos.test.js` | `node --test` | Unitário | `cd frontend && npm test` |
+| Frontend — lógica do passo a passo (etapa 3) | `frontend/test/passos.test.js` | `node --test` | Unitário | `cd frontend && npm test` |
+| Frontend — seção de análise léxica (etapa 3) | `frontend/test/lexico.test.js` | `node --test` + jsdom | Interface | `cd frontend && npm test` |
 | Frontend — interface | `frontend/test/interface.test.js` | `node --test` + jsdom | Interface | `cd frontend && npm test` |
 | Frontend ↔ backend | `frontend/test/integracao.test.js` | `node --test` | Integração (sem Docker) | `cd frontend && npm test` |
-| Navegador → nginx → backend | `e2e/testes/fluxo.spec.js` | Playwright (Chromium) | Ponta a ponta | `cd e2e && npm test` |
+| Navegador → nginx → backend | `e2e/testes/fluxo.spec.js` | Playwright (Chromium) | Ponta a ponta / regressão | `cd e2e && npm test` |
+| Análise léxica no navegador (etapa 3) | `e2e/testes/lexico.spec.js` | Playwright (Chromium, desktop e celular com toque) | Ponta a ponta | `cd e2e && npm test` |
 | Backend fora do ar | `e2e/testes/backend-parado.spec.js` | Playwright (Chromium) | Ponta a ponta / falha real | `cd e2e && npm run test:backend-parado` |
 | Instalação limpa | `scripts/validar.sh`, `scripts/validar.ps1` | curl / PowerShell | Implantação e ambiente | `sh scripts/validar.sh` |
 | Tudo em sequência | `scripts/testar.sh` | — | Regressão completa | `sh scripts/testar.sh` |
+
+## Execuções — etapa 3: análise léxica (27/10/2026)
+
+Ambiente: o mesmo da etapa 2 (Arch Linux, Node.js 26.10 fora do Docker, imagens `node:22-alpine` e `nginx:1.27-alpine`, Docker 29.8.1 com Compose 5.5.1, Chromium do Playwright 1.63.0).
+
+Os testes foram escritos junto com cada parte: primeiro o scanner, depois o processamento e o endpoint, depois a lógica do passo a passo, a interface e, por fim, o navegador. A cada parte, as suítes anteriores foram executadas de novo.
+
+### 1. Scanner (unitário)
+
+- **Comando:** `cd backend && node --test test/scanner.test.js`
+- **Primeira execução:** 143 testes, 142 aprovados, **1 reprovado**: "o exemplo do laço é tokenizado sem erros, com as categorias esperadas" esperava 15 delimitadores e 3 literais inteiros, e recebeu 16 e 4.
+- **Análise:** contagem refeita à mão, linha a linha. O programa tem os literais `10`, `0` (em `n >= 0`), `1` (em `n - 1`) e `0` (em `return 0`), ou seja, 4, e 16 delimitadores. O scanner estava certo; o valor esperado no teste tinha sido contado errado.
+- **Correção:** valores esperados ajustados para 16 e 4.
+- **Resultado:** 143 aprovados, 0 reprovados.
+
+### 2. Backend completo: scanner, processamento, `POST /api/analisar` e regressão
+
+- **Contexto:** o contrato de `POST /api/analisar` mudou: o objeto `resultado` da etapa 2 deu lugar a `sucesso`, `tokens`, `erros`, `comentarios`, `resumo` e `proximaEtapa`. Os testes de processamento e do endpoint foram reescritos para o novo contrato. Foram acrescentados testes do exemplo de resposta do enunciado, de erro léxico com HTTP 200 e `sucesso: false`, de vários erros na mesma entrada e de código no limite de tamanho. Os testes de validação, de erro interno e das rotas da etapa 1 **não foram alterados** e funcionaram como regressão.
+- **Comando:** `cd backend && npm test`
+- **Resultado:** 194 aprovados, 0 reprovados.
+
+### 3. Mensagens com aspas duplicadas (achado na inspeção visual)
+
+- **Como foi encontrado:** numa captura de tela da interface com o exemplo de erros léxicos, a mensagem de string aparecia como `o texto “"fim"” entre aspas…`, com aspas duplicadas. Nenhum teste verificava esse formato.
+- **Correção:** lexemas que já começam com aspas (strings e constantes de caractere) passaram a ser citados sem aspas extras. Foi criado o teste "lexemas que já têm aspas não ganham aspas extras na mensagem".
+- **Resultado:** 195 aprovados, 0 reprovados.
+
+### 4. Frontend: regressão depois da mudança de contrato
+
+- **Comando:** `cd frontend && npm test`, antes de atualizar os testes antigos.
+- **Resultado:** 81 testes, 70 aprovados, **11 reprovados**, todos esperados: o teste de `api.js` que conferia o objeto `resultado` da etapa 2, os 8 testes de integração que liam `resultado.linhas` e `resultado.caracteres` (agora em `resumo`), o teste de interface que esperava o título "Código recebido" e o teste de exemplos, que ainda não conhecia o novo exemplo com erros.
+- **Correção:** testes atualizados para o novo contrato. O teste de exemplos passou a usar a marcação `comErros`. A integração ganhou um teste novo e importante: para cada exemplo e para um texto com CRLF, acentos e emoji, o trecho que a interface destaca em cada (linha, coluna) devolvida pelo backend tem de ser **exatamente** o lexema. Isso garante que os dois lados contam posições do mesmo jeito.
+
+### 5. Frontend: interface, passo a passo e seção de análise
+
+- **Comando:** `cd frontend && npm test`
+- **Primeira execução de `interface.test.js` atualizado:** 51 testes, **3 reprovados**.
+  - "sucesso mostra título, mensagem e medidas" esperava 14 caracteres em `int x;\n// fim`. São 13 (6 + 1 + 6): o erro estava no valor esperado.
+  - Dois testes antigos ainda usavam o objeto de resposta fixo `SUCESSO`, que tinha sido removido (`ReferenceError`). As respostas de teste passaram a ser geradas pelo próprio `processamento.js` do backend, para que tokens e posições correspondam ao código enviado em cada teste.
+- **Correção:** valor esperado ajustado para 13, e os dois testes passaram a usar a resposta gerada.
+- **Ajuste de usabilidade (com teste novo):** na captura em 390 px, os comentários apareciam em "Caracteres lidos" como uma fileira longa de quadradinhos. Lexemas com mais de 12 caracteres passaram a ser mostrados inteiros, num bloco só.
+- **Decisão tomada na revisão do código, antes dos testes:** a linha atual da tabela era mantida visível com `scrollIntoView`, o que faria a página inteira pular até a tabela a cada passo, um problema sério no celular. Foi trocado por rolagem só dentro do quadro da tabela.
+- **Resultado final:** 152 aprovados, 0 reprovados.
+
+### 6. Ponta a ponta (Playwright)
+
+- **Comando:** `docker compose up -d --build --wait && cd e2e && npm test`
+- **Mudanças:** os testes por exemplo passaram a esperar "Análise léxica concluída" ou "Erros léxicos encontrados", e a tabela de tokens. O teste de caracteres especiais usa `c = 'ç';`, que agora é, corretamente, um erro léxico (`ç` não cabe num `char` de C). Ele passou a esperar o título de erro e a conferir que o texto chegou intacto ao código analisado. A suíte nova `lexico.spec.js` cobre a tabela do exemplo do enunciado, erros com dica, *Ver no código*, passo a passo por botões, teclado, clique e reprodução automática, um programa de ~4 000 tokens e o celular em 375 px com toque, incluindo o tamanho dos alvos de toque.
+- **Resultado:** 33 aprovados, 0 reprovados, na primeira execução.
+
+### 7. Validação final da entrega
+
+Executada depois de todas as correções, nesta ordem:
+
+| Comando | Resultado |
+| --- | --- |
+| `sh scripts/validar.sh` (com 3 verificações novas da análise léxica pelo nginx) | `OK: instalação limpa validada.` (14 verificações) |
+| `sh scripts/testar.sh` → backend | 195 aprovados, 0 reprovados |
+| `sh scripts/testar.sh` → frontend | 152 aprovados, 0 reprovados |
+| `sh scripts/testar.sh` → ponta a ponta | 33 aprovados, 0 reprovados |
+| `sh scripts/testar.sh` → backend parado | 1 aprovado, 0 reprovados |
+| `sh scripts/testar.sh` numa cópia do projeto **sem `node_modules`** (simulando um clone novo; dependências instaladas por `npm ci`) | 195 + 152 + 33 + 1 aprovados, 0 reprovados |
+
+**Total: 381 testes automatizados aprovados, além das 14 verificações do script de instalação limpa.** O fluxo completo (inserir código → analisar → ver tokens e erros) foi conferido também nas capturas de tela em `docs/interface*.png`, geradas por `npm run capturar`.
 
 ## Execuções — etapa 2 (16/10/2026)
 
@@ -88,10 +156,12 @@ Executada depois de todas as correções, nesta ordem:
 
 | Verificação | Situação | Motivo |
 | --- | --- | --- |
-| `scripts/validar.ps1` (instalação limpa no Windows) | **Não executada.** O script foi atualizado junto com o `validar.sh`, com os mesmos testes de `POST /api/analisar`. | O desenvolvimento e os testes desta etapa foram feitos em Linux (Arch Linux), sem Windows nem PowerShell disponíveis. A etapa 2 foi entregue sem essa verificação. |
+| `scripts/validar.ps1` (instalação limpa no Windows) | **Não executada** nas etapas 2 e 3. O script foi atualizado junto com o `validar.sh`, com as mesmas verificações de `POST /api/analisar`, inclusive as três da análise léxica. | O desenvolvimento e os testes foram feitos em Linux (Arch Linux), sem Windows nem PowerShell disponíveis. As etapas 2 e 3 foram entregues sem essa verificação. |
 | Testes no Windows em geral (`npm test`, Playwright, Docker Desktop) | **Não executados.** | Mesmo motivo: não havia máquina Windows no ambiente de desenvolvimento. |
 | nginx reencontrar o backend **recriado com outro IP** | **Não comprovada.** A configuração foi feita para isso (`resolver` + variável em `default.conf`), e o backend religado com o mesmo IP voltou a responder sem reiniciar o frontend. | No teste (`docker compose up -d --force-recreate backend`), o Docker devolveu ao contêiner o mesmo IP (172.21.0.2), então o cenário de IP diferente não aconteceu. |
 | Navegadores Firefox e WebKit | **Não testados.** | Os testes de ponta a ponta foram configurados só para o Chromium, o navegador que o Playwright 1.63.0 já tinha baixado no ambiente. |
+
+| Uso em celular de verdade | **Não testado.** Os testes em 375 px usam a emulação de celular do Chromium (viewport, toque), não um aparelho. | Não houve aparelho conectado ao ambiente de testes. |
 
 ### Outras limitações
 

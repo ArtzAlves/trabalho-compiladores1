@@ -40,15 +40,18 @@ int main() {
 }
 ```
 
-## Tokens previstos
+## Tokens
+
+Implementados na etapa 3. A especificação completa (padrões, erros, posições e exemplos) está em [`lexico.md`](lexico.md).
 
 | Categoria | Lexemas |
 | --- | --- |
 | Palavras reservadas | `int`, `float`, `char`, `if`, `else`, `while`, `return` |
-| Identificadores | letra ou `_`, seguida de letras, dígitos ou `_` |
-| Constantes | inteiras (`42`), reais (`3.14`) e de caractere (`'a'`) |
+| Identificadores | letra (sem acento) ou `_`, seguida de letras, dígitos ou `_` |
+| Literais | inteiros (`42`), reais (`3.14`) e de caractere (`'a'`, `'\n'`) |
 | Operadores | `+ - * / = == != < <= > >=` |
 | Delimitadores | `( ) { } ;` |
+| Comentários (ignorados) | `// linha` e `/* bloco */` |
 
 ## Gramática de expressões (esboço para a etapa sintática)
 
