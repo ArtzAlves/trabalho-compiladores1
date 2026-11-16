@@ -61,6 +61,16 @@ await secao(page).getByRole("button", { name: "Expandir Operação: + (adição)
 await secao(page).locator(".no-rotulo", { hasText: "Operação: * (multiplicação)" }).first().click();
 await secao(page).screenshot({ path: new URL("sintatico-ast.png", DOCS).pathname });
 
+// 5b. Etapa 4: passo a passo com a árvore de derivação em construção (LL(1), no meio da análise)
+await analisarCodigo(page, "int main() {\n    int r = 10 + 5 * 2;\n    return 0;\n}");
+await secao(page).getByRole("button", { name: "Voltar ao começo da análise sintática" }).click();
+for (let k = 0; k < 24; k += 1) await secao(page).getByRole("button", { name: "Avançar um passo na análise sintática" }).click();
+await secao(page).locator(".sintatico-passos").screenshot({ path: new URL("sintatico-passos-ll1.png", DOCS).pathname });
+await page.getByLabel("Técnica").selectOption("slr1");
+await secao(page).getByRole("button", { name: "Voltar ao começo da análise sintática" }).click();
+for (let k = 0; k < 22; k += 1) await secao(page).getByRole("button", { name: "Avançar um passo na análise sintática" }).click();
+await secao(page).locator(".sintatico-passos").screenshot({ path: new URL("sintatico-passos-slr1.png", DOCS).pathname });
+
 // 6. Etapa 4: erros sintáticos (o exemplo com erros, sem o erro léxico)
 await analisarCodigo(page, "int main() {\n    int x;\n    x = 10;\n    if (x > ) {\n        x = x + 1\n    }\n    return 0;\n}");
 await secao(page).getByRole("button", { name: /Ver no código o erro sintático da linha 6/ }).click();

@@ -56,7 +56,7 @@ export function arvoreEmTexto(no, prefixo = "", ultimo = true, raiz = true) {
   return [linha, ...no.filhos.map((f, k) => arvoreEmTexto(f, proximo, k === no.filhos.length - 1, false))].join("\n");
 }
 
-export function mostrarSintatico({ documento, destino, dados, codigo, buscarGramatica, explicar }) {
+export function mostrarSintatico({ documento, destino, dados, codigo, buscarGramatica, explicar, relogio = globalThis }) {
   const sintatico = dados.sintatico;
   if (!sintatico) {
     destino.hidden = true;
@@ -340,15 +340,20 @@ export function mostrarSintatico({ documento, destino, dados, codigo, buscarGram
   }
 
   // ------------------------------------------------------- passo a passo
+  // A posição vai de 0 (nenhum passo aplicado) a N (todos). Um nó da árvore de
+  // derivação é visível quando o passo que o criou já foi aplicado: por isso a
+  // mesma árvore serve para mostrar a construção de cima para baixo (LL(1)) e
+  // de baixo para cima (SLR(1)).
   const passos = sintatico.passos;
   const secaoPassos = criar("section", "sintatico-passos");
   secaoPassos.append(criar("h3", null, "Passo a passo do analisador sintático"));
+  let pausarPassos = () => {};
   if (!passos?.ll1) {
     secaoPassos.append(criar("p", "aviso-nota", passos?.motivo ?? "Passo a passo indisponível."));
   } else {
     const EXPLICACAO = {
-      ll1: "LL(1), descendente: começa pelo símbolo inicial e, olhando só o próximo token, escolhe na tabela a produção que expande o não terminal do topo da pilha. Quando o topo é um terminal igual ao token, os dois são consumidos (“casa”).",
-      slr1: "SLR(1), ascendente: empilha tokens e, quando o topo da pilha forma o lado direito de uma produção, troca-o pelo não terminal (“reduz”). Os números na pilha são os estados do autômato LR(0).",
+      ll1: "LL(1), descendente: começa pelo símbolo inicial e, olhando só o próximo token, escolhe na tabela a produção que expande o não terminal do topo da pilha. Quando o topo é um terminal igual ao token, os dois são consumidos (“casa”). A árvore de derivação cresce da raiz para as folhas.",
+      slr1: "SLR(1), ascendente: empilha tokens e, quando o topo da pilha forma o lado direito de uma produção, troca-o pelo não terminal (“reduz”). Os números na pilha são os estados do autômato LR(0). A árvore de derivação cresce das folhas para a raiz.",
     };
     const barra = criar("div", "barra-arvore");
     const rotulo = criar("label", null, "Técnica ");
@@ -363,15 +368,173 @@ export function mostrarSintatico({ documento, destino, dados, codigo, buscarGram
     const contagem = criar("span", "contagem-passos");
     barra.append(rotulo, tecnica, contagem);
     const explicacao = criar("p", "descricao");
+
+    // Controles, com nomes acessíveis diferentes dos do passo a passo do scanner
+    const controles = criar("div", "barra-arvore controles-sintaticos");
+    const controle = (texto, nome) => {
+      const b = botao(texto);
+      b.setAttribute("aria-label", nome);
+      return b;
+    };
+    const bInicio = controle("⏮ Início", "Voltar ao começo da análise sintática");
+    const bAnterior = controle("◀ Anterior", "Recuar um passo na análise sintática");
+    const bProximo = controle("Próximo ▶", "Avançar um passo na análise sintática");
+    const bFim = controle("Fim ⏭", "Ir ao fim da análise sintática");
+    const bReproduzir = controle("▶ Reproduzir", "Avanço automático da análise sintática");
+    bReproduzir.setAttribute("aria-pressed", "false");
+    const rotuloVelocidade = criar("label", null, "Velocidade ");
+    const velocidade = criar("select");
+    velocidade.id = "velocidade-sintatica";
+    rotuloVelocidade.htmlFor = velocidade.id;
+    for (const [valor, texto] of [["1600", "lenta"], ["900", "normal"], ["400", "rápida"]]) {
+      const opcao = criar("option", null, texto);
+      opcao.value = valor;
+      velocidade.append(opcao);
+    }
+    velocidade.value = "900";
+    const posicaoTexto = criar("span", "contagem-passos posicao-sintatica");
+    controles.append(bInicio, bAnterior, bProximo, bFim, bReproduzir, rotuloVelocidade, velocidade, posicaoTexto);
+
+    const visor = criar("div", "visor-sintatico");
+    visor.tabIndex = 0;
+    visor.setAttribute("role", "group");
+    visor.setAttribute("aria-label", "Passo atual da análise sintática. Use as setas para recuar e avançar, Home e End para ir ao começo e ao fim.");
+    const atual = criar("dl", "erro-detalhes passo-atual");
+    atual.setAttribute("aria-live", "polite");
+    const tituloDerivacao = criar("h4", null, "Árvore de derivação em construção");
+    const notaDerivacao = criar("p", "descricao");
+    const derivacao = criar("div", "arvore-derivacao");
+    visor.append(atual, tituloDerivacao, notaDerivacao, derivacao);
+
     const quadro = criar("div", "rolagem-tabela");
     quadro.tabIndex = 0;
     quadro.setAttribute("role", "region");
     quadro.setAttribute("aria-label", "Passos da análise sintática");
+
+    let lista = [];
+    let linhasDaTabela = [];
+    let posicao = 0;
+    let cronometro = null;
+
+    // Desenha os nós já criados. Se um nó ainda não existe (SLR(1), antes da
+    // redução), os filhos que já existem aparecem soltos, lado a lado.
+    function desenhar(no, destinoDaLista, recem) {
+      if (no.passo >= posicao) {
+        no.filhos.forEach((f) => desenhar(f, destinoDaLista, recem));
+        return;
+      }
+      const item = criar("li", "no-derivacao");
+      const terminal = !/^[A-Z]/.test(no.simbolo); // os não terminais da gramática começam com maiúscula
+      const etiqueta = criar("span", terminal ? "simbolo terminal" : "simbolo nao-terminal", no.simbolo);
+      item.append(etiqueta);
+      if (terminal) {
+        const casado = tecnica.value === "slr1" || (no.casado !== undefined && no.casado < posicao);
+        if (casado && no.lexema !== undefined && no.lexema !== no.simbolo) item.append(criar("span", "lexema-derivacao", ` “${no.lexema}”`));
+        if (!casado) item.append(criar("span", "pendente-derivacao", " (aguardando o token)"));
+      } else if (tecnica.value === "ll1" && !(no.expandido < posicao)) {
+        item.append(criar("span", "pendente-derivacao", " (a expandir)"));
+      }
+      if (recem.has(no.id)) {
+        item.classList.add("recente");
+        item.append(criar("span", "marca-recente", " ← neste passo"));
+      }
+      const derivouVazio = !terminal && !no.filhos.length && (tecnica.value === "slr1" || no.expandido < posicao);
+      const grupo = criar("ul");
+      if (derivouVazio) grupo.append(criar("li", "no-derivacao vazio", "ε (vazio)"));
+      no.filhos.forEach((f) => desenhar(f, grupo, recem));
+      if (grupo.children.length) item.append(grupo);
+      destinoDaLista.append(item);
+    }
+
+    function atualizar() {
+      const total = lista.length;
+      posicaoTexto.textContent = `Passo ${posicao} de ${total}`;
+      bInicio.disabled = bAnterior.disabled = posicao === 0;
+      bProximo.disabled = bFim.disabled = posicao === total;
+      linhasDaTabela.forEach((tr, k) => {
+        tr.classList.toggle("passo-atual-linha", k === posicao - 1);
+        tr.classList.toggle("passo-futuro", k >= posicao);
+        if (k === posicao - 1) tr.setAttribute("aria-current", "step");
+        else tr.removeAttribute("aria-current");
+      });
+      const linhaAtual = linhasDaTabela[posicao - 1];
+      if (linhaAtual && (linhaAtual.offsetTop < quadro.scrollTop || linhaAtual.offsetTop + linhaAtual.offsetHeight > quadro.scrollTop + quadro.clientHeight)) {
+        quadro.scrollTop = linhaAtual.offsetTop - quadro.clientHeight / 2;
+      }
+
+      atual.replaceChildren();
+      const p = lista[posicao - 1];
+      const proximo = lista[posicao];
+      if (!p) {
+        atual.append(criar("dt", null, "Início"), criar("dd", null, "Nenhum passo foi aplicado. Use Próximo (ou a seta →) para acompanhar a análise."));
+      } else {
+        atual.append(criar("dt", null, "Ação deste passo"), criar("dd", "acao-atual", p.acao));
+      }
+      if (proximo) {
+        atual.append(criar("dt", null, "Pilha agora"), criar("dd", "mono", proximo.pilha), criar("dt", null, "Entrada restante"), criar("dd", "mono", proximo.entrada));
+      } else if (p) {
+        atual.append(criar("dt", null, "Situação"), criar("dd", null, p.tipo === "aceita" ? "Fim da análise: a pilha e a entrada foram consumidas." : "Fim dos passos registrados."));
+      }
+
+      derivacao.replaceChildren();
+      const arvoreDaTecnica = passos.derivacao?.[tecnica.value];
+      if (!arvoreDaTecnica) {
+        notaDerivacao.textContent = "A árvore de derivação só é mostrada para programas sem erro sintático. Os passos acima mostram até onde a análise chegou.";
+        return;
+      }
+      notaDerivacao.textContent = tecnica.value === "ll1"
+        ? "É a árvore concreta: tem todos os não terminais da gramática LL(1) e todos os tokens, inclusive ; ( ) { }. Compare com a AST, mais acima, que guarda só a estrutura."
+        : "É a árvore concreta da gramática SLR(1). Enquanto um não terminal ainda não foi reduzido, os pedaços já reconhecidos aparecem soltos, lado a lado.";
+      const recem = new Set(p && p.no !== null ? [p.no] : []);
+      // Na LL(1), "expande" cria os filhos do nó indicado: são eles os recém-chegados
+      if (p && p.tipo === "expande") {
+        const achar = (no) => (no.id === p.no ? no : no.filhos.map(achar).find(Boolean));
+        const expandido = achar(arvoreDaTecnica);
+        expandido?.filhos.forEach((f) => recem.add(f.id));
+      }
+      const raizDaLista = criar("ul", "raiz-derivacao");
+      desenhar(arvoreDaTecnica, raizDaLista, recem);
+      if (!raizDaLista.children.length) raizDaLista.append(criar("li", "no-derivacao vazio", "(nada reconhecido ainda)"));
+      derivacao.append(raizDaLista);
+      // Mantém à vista o nó criado ou casado neste passo (rola só o quadro da árvore)
+      const recente = derivacao.querySelector(".recente");
+      if (recente && (recente.offsetTop < derivacao.scrollTop || recente.offsetTop + recente.offsetHeight > derivacao.scrollTop + derivacao.clientHeight)) {
+        derivacao.scrollTop = Math.max(0, recente.offsetTop - derivacao.clientHeight / 2);
+      }
+    }
+
+    function irPara(nova) {
+      posicao = Math.min(Math.max(nova, 0), lista.length);
+      atualizar();
+    }
+    function pausar() {
+      if (cronometro !== null) relogio.clearInterval(cronometro);
+      cronometro = null;
+      bReproduzir.textContent = "▶ Reproduzir";
+      bReproduzir.setAttribute("aria-pressed", "false");
+    }
+    pausarPassos = pausar;
+    function reproduzir() {
+      if (cronometro !== null) return;
+      if (posicao >= lista.length) irPara(0);
+      bReproduzir.textContent = "⏸ Pausar";
+      bReproduzir.setAttribute("aria-pressed", "true");
+      cronometro = relogio.setInterval(() => {
+        if (posicao >= lista.length) pausar();
+        else irPara(posicao + 1);
+      }, Number(velocidade.value));
+    }
+    const manual = (acao) => () => {
+      pausar();
+      acao();
+    };
+
     function preencher() {
-      const lista = passos[tecnica.value];
+      pausar();
+      lista = passos[tecnica.value];
       explicacao.textContent = EXPLICACAO[tecnica.value];
       contagem.textContent = `${lista.length} passos`;
-      const tabela = criar("table", "tabela-passos");
+      const tabelaDePassos = criar("table", "tabela-passos");
       const cabecalho = criar("tr");
       for (const coluna of ["#", "Pilha (topo à " + (tecnica.value === "ll1" ? "esquerda" : "direita") + ")", "Entrada restante", "Ação"]) {
         const th = criar("th", null, coluna);
@@ -381,17 +544,40 @@ export function mostrarSintatico({ documento, destino, dados, codigo, buscarGram
       const thead = criar("thead");
       thead.append(cabecalho);
       const tbody = criar("tbody");
-      lista.forEach((p, k) => {
+      linhasDaTabela = lista.map((p, k) => {
         const tr = criar("tr", p.acao.startsWith("Erro") ? "passo-erro" : null);
         tr.append(criar("td", null, String(k + 1)), criar("td", "mono", p.pilha), criar("td", "mono", p.entrada), criar("td", null, p.acao));
+        tr.addEventListener("click", manual(() => irPara(k + 1)));
         tbody.append(tr);
+        return tr;
       });
-      tabela.append(thead, tbody);
-      quadro.replaceChildren(tabela);
+      tabelaDePassos.append(thead, tbody);
+      quadro.replaceChildren(tabelaDePassos);
+      irPara(lista.length); // como no scanner, começa mostrando o resultado final
+    }
+
+    bInicio.addEventListener("click", manual(() => irPara(0)));
+    bAnterior.addEventListener("click", manual(() => irPara(posicao - 1)));
+    bProximo.addEventListener("click", manual(() => irPara(posicao + 1)));
+    bFim.addEventListener("click", manual(() => irPara(lista.length)));
+    bReproduzir.addEventListener("click", () => (cronometro === null ? reproduzir() : pausar()));
+    velocidade.addEventListener("change", () => {
+      if (cronometro !== null) {
+        pausar();
+        reproduzir();
+      }
+    });
+    const TECLAS = { ArrowRight: () => irPara(posicao + 1), ArrowLeft: () => irPara(posicao - 1), Home: () => irPara(0), End: () => irPara(lista.length) };
+    for (const alvo of [visor, controles]) {
+      alvo.addEventListener("keydown", (evento) => {
+        if (evento.target.tagName === "SELECT" || !TECLAS[evento.key]) return;
+        evento.preventDefault();
+        manual(TECLAS[evento.key])();
+      });
     }
     tecnica.addEventListener("change", preencher);
     preencher();
-    secaoPassos.append(barra, explicacao, quadro);
+    secaoPassos.append(barra, explicacao, controles, visor, criar("h4", null, "Todos os passos"), quadro);
   }
   destino.append(secaoPassos);
 
@@ -493,7 +679,9 @@ export function mostrarSintatico({ documento, destino, dados, codigo, buscarGram
   }
 
   return {
-    encerrar() {},
+    encerrar() {
+      pausarPassos();
+    },
     selecionado: () => selecionado?.no ?? null,
   };
 }

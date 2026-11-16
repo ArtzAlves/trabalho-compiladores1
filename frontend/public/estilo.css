@@ -501,3 +501,25 @@ tr.passo-erro td { background: var(--vinho-claro); }
 .ia-selo { margin: 0 0 6px; font-size: 0.82rem; color: var(--ambar); border-left: 3px solid var(--ambar); padding-left: 8px; }
 .ia-texto { margin: 0; white-space: pre-wrap; line-height: 1.5; background: #fff; border: 1px solid var(--linha); border-radius: 6px; padding: 10px; overflow-wrap: anywhere; }
 .sintatico-ia input[type="text"] { display: block; width: 100%; min-height: 40px; margin-top: 4px; padding: 6px 10px; font: inherit; border: 1px solid var(--linha); border-radius: 6px; }
+
+/* Passo a passo sintático com a árvore de derivação em construção */
+.visor-sintatico { border: 1px solid var(--linha); border-radius: 6px; background: #fff; padding: 12px; margin: 10px 0; }
+.visor-sintatico h4, .sintatico-passos > h4 { margin: 14px 0 4px; color: var(--vinho); font-weight: normal; font-size: 1rem; }
+.passo-atual { margin: 0; }
+.passo-atual .acao-atual { font-weight: bold; }
+.passo-atual .mono { font-family: var(--mono); font-size: 0.86rem; overflow-wrap: anywhere; }
+.posicao-sintatica { margin-left: auto; font-weight: bold; color: var(--tinta); }
+.arvore-derivacao { position: relative; overflow: auto; max-height: 420px; padding: 6px 2px; }
+.arvore-derivacao ul { list-style: none; margin: 0; padding-left: 18px; border-left: 1px dashed var(--linha); }
+.arvore-derivacao > ul { padding-left: 0; border-left: none; }
+.no-derivacao { margin: 3px 0; font-size: 0.92rem; }
+.simbolo { font-family: var(--mono); font-size: 0.86rem; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--linha); }
+.simbolo.nao-terminal { background: var(--areia); font-weight: bold; }
+.simbolo.terminal { background: var(--verde-claro); border-color: var(--verde); }
+.lexema-derivacao { font-family: var(--mono); font-size: 0.86rem; }
+.pendente-derivacao, .no-derivacao.vazio { color: var(--cinza); font-style: italic; font-size: 0.86rem; }
+.no-derivacao.recente > .simbolo { outline: 2px solid var(--vinho); outline-offset: 1px; }
+.marca-recente { color: var(--vinho); font-size: 0.82rem; font-weight: bold; }
+tr.passo-atual-linha td { background: #ffe08a; font-weight: bold; }
+tr.passo-futuro td { color: var(--cinza); }
+.tabela-passos tbody tr { cursor: pointer; }

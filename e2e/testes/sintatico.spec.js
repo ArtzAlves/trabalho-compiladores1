@@ -120,6 +120,60 @@ test("passo a passo das duas técnicas e tabelas carregadas do backend", async (
   await expect(sintatica(page).locator("details.gramatica table")).toHaveCount(3);
 });
 
+test("passo a passo com controles: a árvore de derivação é construída passo a passo", async ({ page }) => {
+  await enviar(page, "int main() { return 0; }");
+  const derivacao = sintatica(page).locator(".arvore-derivacao");
+  const posicao = sintatica(page).locator(".posicao-sintatica");
+  const avancar = sintatica(page).getByRole("button", { name: "Avançar um passo na análise sintática" });
+  await expect(derivacao.locator(".simbolo.terminal")).toHaveCount(9);
+  await sintatica(page).getByRole("button", { name: "Voltar ao começo da análise sintática" }).click();
+  await expect(posicao).toHaveText(/^Passo 0 de \d+$/);
+  await expect(derivacao.locator(".no-derivacao")).toHaveCount(1);
+  await expect(derivacao).toContainText("Programa (a expandir)");
+  await avancar.click();
+  await expect(derivacao.locator(".no-derivacao.recente")).toHaveCount(6);
+  await expect(sintatica(page).locator(".acao-atual")).toHaveText("Expande Programa → int main ( ) Bloco");
+  // O nó do passo atual fica dentro da área visível do quadro da árvore
+  for (let k = 0; k < 12; k += 1) await avancar.click();
+  const visivel = await derivacao.evaluate((quadro) => {
+    const no = quadro.querySelector(".recente").getBoundingClientRect();
+    const area = quadro.getBoundingClientRect();
+    return no.top >= area.top && no.bottom <= area.bottom;
+  });
+  expect(visivel).toBe(true);
+  await sintatica(page).getByRole("button", { name: "Voltar ao começo da análise sintática" }).click();
+  await avancar.click();
+  await expect(sintatica(page).locator("tr.passo-atual-linha td").first()).toHaveText("1");
+  // Teclado
+  await sintatica(page).locator(".visor-sintatico").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(posicao).toHaveText(/^Passo 3 de /);
+  await page.keyboard.press("End");
+  await expect(avancar).toBeDisabled();
+  // SLR(1): de baixo para cima
+  await page.getByLabel("Técnica").selectOption("slr1");
+  await sintatica(page).getByRole("button", { name: "Voltar ao começo da análise sintática" }).click();
+  await expect(derivacao).toContainText("(nada reconhecido ainda)");
+  await avancar.click();
+  await avancar.click();
+  await expect(derivacao.locator(".raiz-derivacao > .no-derivacao")).toHaveCount(2);
+});
+
+test("reprodução automática do passo a passo sintático avança sozinha e pode ser pausada", async ({ page }) => {
+  await enviar(page, "int main() { return 0; }");
+  await page.getByLabel("Velocidade", { exact: false }).last().selectOption("400");
+  const reproduzir = sintatica(page).getByRole("button", { name: "Avanço automático da análise sintática" });
+  await reproduzir.click();
+  await expect(reproduzir).toHaveText("⏸ Pausar");
+  await expect(sintatica(page).locator(".posicao-sintatica")).toHaveText(/^Passo [3-9] de /, { timeout: 5000 });
+  await reproduzir.click();
+  await expect(reproduzir).toHaveText("▶ Reproduzir");
+  const parado = await sintatica(page).locator(".posicao-sintatica").textContent();
+  await page.waitForTimeout(900);
+  await expect(sintatica(page).locator(".posicao-sintatica")).toHaveText(parado);
+});
+
 test("programa no limite de tamanho não trava a interface", async ({ page }) => {
   const linha = "    x = x + 1;\n";
   const codigo = `int main() {\n${linha.repeat(1300)}    return 0;\n}`;

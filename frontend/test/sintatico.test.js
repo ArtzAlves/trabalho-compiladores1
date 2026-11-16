@@ -17,14 +17,34 @@ const { descreverGramatica } = require("../../backend/src/parser.js");
 
 const aguardar = () => new Promise((ok) => setTimeout(ok, 0));
 
-async function analisar(codigo, { gramatica = async () => descreverGramatica() } = {}) {
+// Relógio falso: a reprodução automática avança quando o teste manda
+function relogioFalso() {
+  const relogio = {
+    tarefa: null,
+    periodo: null,
+    setInterval(funcao, periodo) {
+      relogio.tarefa = funcao;
+      relogio.periodo = periodo;
+      return 1;
+    },
+    clearInterval() {
+      relogio.tarefa = null;
+    },
+    avancar(vezes = 1) {
+      for (let k = 0; k < vezes && relogio.tarefa; k += 1) relogio.tarefa();
+    },
+  };
+  return relogio;
+}
+
+async function analisar(codigo, { gramatica = async () => descreverGramatica(), relogio = relogioFalso() } = {}) {
   const dom = new JSDOM(HTML);
   const documento = dom.window.document;
   const enviar = async (texto) => {
     const { mensagem, ...resultado } = processarCodigo(texto);
     return { tipo: "sucesso", mensagem, resultado };
   };
-  const app = iniciar({ documento, enviar, verificar: async () => true, gramatica, exemploInicial: "" });
+  const app = iniciar({ documento, enviar, verificar: async () => true, gramatica, exemploInicial: "", relogio });
   const campo = documento.getElementById("codigo");
   campo.value = codigo;
   campo.dispatchEvent(new dom.window.Event("input"));
@@ -33,7 +53,28 @@ async function analisar(codigo, { gramatica = async () => descreverGramatica() }
   const secao = documento.getElementById("analise-sintatica");
   const clicar = (elemento) => elemento.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
   return {
-    dom, documento, app, secao, clicar,
+    dom, documento, app, secao, clicar, relogio,
+    controle: (nome) => secao.querySelector(`.controles-sintaticos button[aria-label="${nome}"]`),
+    posicao: () => secao.querySelector(".posicao-sintatica").textContent,
+    tecla: (key) => secao.querySelector(".visor-sintatico").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key, bubbles: true })),
+    // Árvore de derivação como texto: um nó por linha, com dois espaços por nível
+    derivacao: () => {
+      const linhas = [];
+      (function percorrer(lista, nivel) {
+        for (const li of lista.children) {
+          const rotulo = [...li.childNodes].filter((n) => n.nodeName !== "UL").map((n) => n.textContent).join("").trim();
+          linhas.push(`${"  ".repeat(nivel)}${rotulo}`);
+          const sub = [...li.children].find((e) => e.tagName === "UL");
+          if (sub) percorrer(sub, nivel + 1);
+        }
+      })(secao.querySelector(".arvore-derivacao > ul"), 0);
+      return linhas;
+    },
+    trocarTecnica: (valor) => {
+      const tecnica = documento.getElementById("tecnica-sintatica");
+      tecnica.value = valor;
+      tecnica.dispatchEvent(new dom.window.Event("change"));
+    },
     resultado: documento.getElementById("resultado"),
     rotulos: () => [...secao.querySelectorAll(".no-rotulo .no-texto")].map((e) => e.textContent),
     visiveis: () => [...secao.querySelectorAll(".no-rotulo")].filter((b) => !b.closest("ul[hidden]")).map((b) => b.querySelector(".no-texto").textContent),
@@ -305,6 +346,143 @@ describe("passo a passo e tabelas", () => {
     quadro.dispatchEvent(new ui.dom.window.Event("toggle"));
     await aguardar();
     assert.match(quadro.textContent, /Não foi possível carregar a gramática/);
+  });
+});
+
+describe("controles do passo a passo e árvore de derivação", () => {
+  const MINIMO = "int main() { return 0; }";
+  const AVANCAR = "Avançar um passo na análise sintática";
+  const RECUAR = "Recuar um passo na análise sintática";
+  const COMECO = "Voltar ao começo da análise sintática";
+  const FIM = "Ir ao fim da análise sintática";
+  const REPRODUZIR = "Avanço automático da análise sintática";
+
+  test("começa no fim, com a árvore de derivação completa e todos os tokens como folhas", async () => {
+    const ui = await analisar(MINIMO);
+    const total = ui.secao.querySelectorAll(".sintatico-passos tbody tr").length;
+    assert.strictEqual(ui.posicao(), `Passo ${total} de ${total}`);
+    assert.strictEqual(ui.controle(AVANCAR).disabled, true);
+    assert.strictEqual(ui.controle(RECUAR).disabled, false);
+    const folhas = [...ui.secao.querySelectorAll(".arvore-derivacao .simbolo.terminal")].map((e) => e.textContent);
+    assert.deepStrictEqual(folhas, ["int", "main", "(", ")", "{", "return", "inteiro", ";", "}"]);
+    assert.strictEqual(ui.secao.querySelector(".arvore-derivacao .pendente-derivacao"), null);
+    assert.match(ui.derivacao().join("\n"), /inteiro “0”/);
+    assert.match(ui.secao.querySelector(".passo-atual").textContent, /Aceita: a entrada pertence à linguagem/);
+  });
+
+  test("LL(1): a árvore cresce da raiz para as folhas, um passo de cada vez", async () => {
+    const ui = await analisar(MINIMO);
+    ui.clicar(ui.controle(COMECO));
+    assert.match(ui.posicao(), /^Passo 0 de /);
+    assert.deepStrictEqual(ui.derivacao(), ["Programa (a expandir)"]);
+    assert.strictEqual(ui.controle(RECUAR).disabled, true);
+    assert.match(ui.secao.querySelector(".passo-atual").textContent, /Nenhum passo foi aplicado.*Pilha agoraPrograma \$/);
+
+    ui.clicar(ui.controle(AVANCAR)); // Expande Programa → int main ( ) Bloco
+    assert.deepStrictEqual(ui.derivacao(), [
+      "Programa ← neste passo",
+      "  int (aguardando o token) ← neste passo",
+      "  main (aguardando o token) ← neste passo",
+      "  ( (aguardando o token) ← neste passo",
+      "  ) (aguardando o token) ← neste passo",
+      "  Bloco (a expandir) ← neste passo",
+    ]);
+    assert.match(ui.secao.querySelector(".acao-atual").textContent, /^Expande Programa → int main \( \) Bloco$/);
+
+    ui.clicar(ui.controle(AVANCAR)); // Casa 'int'
+    assert.strictEqual(ui.derivacao()[1], "  int ← neste passo");
+    assert.strictEqual(ui.derivacao()[2], "  main (aguardando o token)");
+    assert.strictEqual(ui.secao.querySelectorAll(".no-derivacao.recente").length, 1);
+    const atual = ui.secao.querySelector("tr.passo-atual-linha");
+    assert.deepStrictEqual([atual.cells[0].textContent, atual.getAttribute("aria-current")], ["2", "step"]);
+    assert.strictEqual(ui.secao.querySelectorAll("tr.passo-futuro").length, ui.secao.querySelectorAll(".sintatico-passos tbody tr").length - 2);
+  });
+
+  test("LL(1): um não terminal que some aparece como ε", async () => {
+    const ui = await analisar(MINIMO);
+    assert.ok(ui.derivacao().some((l) => l.trim() === "ε (vazio)"));
+    assert.ok(ui.derivacao().some((l) => l.trim() === "Termo'"), "a árvore concreta mostra os não terminais auxiliares");
+  });
+
+  test("SLR(1): a árvore cresce das folhas para a raiz; antes da redução os pedaços ficam soltos", async () => {
+    const ui = await analisar(MINIMO);
+    ui.trocarTecnica("slr1");
+    ui.clicar(ui.controle(COMECO));
+    assert.deepStrictEqual(ui.derivacao(), ["(nada reconhecido ainda)"]);
+    ui.clicar(ui.controle(AVANCAR));
+    assert.deepStrictEqual(ui.derivacao(), ["int ← neste passo"]);
+    for (let k = 0; k < 4; k += 1) ui.clicar(ui.controle(AVANCAR));
+    assert.deepStrictEqual(ui.derivacao().map((l) => l.replace(" ← neste passo", "")), ["int", "main", "(", ")", "{"]);
+    ui.clicar(ui.controle(FIM));
+    assert.strictEqual(ui.derivacao()[0], "Programa");
+    assert.ok(ui.derivacao().includes("  Bloco"));
+    assert.strictEqual(ui.secao.querySelector(".arvore-derivacao .pendente-derivacao"), null);
+    assert.match(ui.secao.querySelector(".visor-sintatico .descricao").textContent, /gramática SLR\(1\)/);
+  });
+
+  test("teclado: setas, Home e End movem o passo", async () => {
+    const ui = await analisar(MINIMO);
+    ui.tecla("Home");
+    assert.match(ui.posicao(), /^Passo 0 de /);
+    ui.tecla("ArrowRight");
+    ui.tecla("ArrowRight");
+    assert.match(ui.posicao(), /^Passo 2 de /);
+    ui.tecla("ArrowLeft");
+    assert.match(ui.posicao(), /^Passo 1 de /);
+    ui.tecla("End");
+    assert.strictEqual(ui.controle(AVANCAR).disabled, true);
+  });
+
+  test("clicar numa linha da tabela leva àquele passo", async () => {
+    const ui = await analisar(MINIMO);
+    ui.clicar(ui.secao.querySelectorAll(".sintatico-passos tbody tr")[4]);
+    assert.match(ui.posicao(), /^Passo 5 de /);
+  });
+
+  test("reprodução automática: recomeça do início, avança sozinha, pausa no fim e com ação manual", async () => {
+    const ui = await analisar(MINIMO);
+    const total = ui.secao.querySelectorAll(".sintatico-passos tbody tr").length;
+    const reproduzir = ui.controle(REPRODUZIR);
+    ui.clicar(reproduzir);
+    assert.deepStrictEqual([reproduzir.textContent, reproduzir.getAttribute("aria-pressed"), ui.relogio.periodo], ["⏸ Pausar", "true", 900]);
+    assert.match(ui.posicao(), /^Passo 0 de /);
+    ui.relogio.avancar(3);
+    assert.match(ui.posicao(), /^Passo 3 de /);
+    ui.clicar(ui.controle(RECUAR)); // ação manual pausa
+    assert.strictEqual(reproduzir.textContent, "▶ Reproduzir");
+    assert.strictEqual(ui.relogio.tarefa, null);
+    assert.match(ui.posicao(), /^Passo 2 de /);
+    ui.clicar(reproduzir);
+    ui.relogio.avancar(total + 5);
+    assert.strictEqual(ui.posicao(), `Passo ${total} de ${total}`);
+    assert.strictEqual(reproduzir.getAttribute("aria-pressed"), "false");
+  });
+
+  test("trocar de técnica ou analisar de novo interrompe a reprodução", async () => {
+    const ui = await analisar(MINIMO);
+    ui.clicar(ui.controle(REPRODUZIR));
+    ui.trocarTecnica("slr1");
+    assert.strictEqual(ui.relogio.tarefa, null);
+    ui.clicar(ui.controle(REPRODUZIR));
+    assert.notStrictEqual(ui.relogio.tarefa, null);
+    ui.documento.getElementById("analisar").click();
+    await aguardar();
+    assert.strictEqual(ui.relogio.tarefa, null);
+  });
+
+  test("com erro sintático, os controles funcionam e a árvore de derivação é substituída por um aviso", async () => {
+    const ui = await analisar("int main() { x = ; }");
+    assert.strictEqual(ui.secao.querySelector(".arvore-derivacao > ul"), null);
+    assert.match(ui.secao.querySelector(".visor-sintatico .descricao").textContent, /só é mostrada para programas sem erro sintático/);
+    ui.clicar(ui.controle(COMECO));
+    ui.clicar(ui.controle(AVANCAR));
+    assert.match(ui.posicao(), /^Passo 1 de /);
+  });
+
+  test("os controles sintáticos têm nomes diferentes dos do scanner", async () => {
+    const ui = await analisar(MINIMO);
+    const nomes = [...ui.documento.querySelectorAll("button[aria-label]")].map((b) => b.getAttribute("aria-label"));
+    assert.strictEqual(new Set(nomes).size, nomes.length);
   });
 });
 

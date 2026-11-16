@@ -165,10 +165,11 @@ export function iniciar({
     if (resposta.tipo === "sucesso" && resposta.resultado && secaoAnalise) {
       analise = mostrarLexico({ documento, destino: secaoAnalise, dados: resposta.resultado, codigo, relogio, explicar });
     }
+    sintatica?.encerrar();
     sintatica = null;
     if (!secaoSintatica) return;
     if (resposta.tipo === "sucesso" && resposta.resultado?.sintatico) {
-      sintatica = mostrarSintatico({ documento, destino: secaoSintatica, dados: resposta.resultado, codigo, buscarGramatica: gramatica, explicar });
+      sintatica = mostrarSintatico({ documento, destino: secaoSintatica, dados: resposta.resultado, codigo, buscarGramatica: gramatica, explicar, relogio });
     } else {
       secaoSintatica.hidden = true;
       secaoSintatica.replaceChildren();
