@@ -11,6 +11,7 @@ Autor: **Arthur Alves Silva**.
 | 2. Interface web e entrada de código-fonte | ✅ concluída |
 | 3. Análise léxica (scanner) | ✅ concluída |
 | 4. Análise sintática LL(1) e SLR(1) e árvore sintática abstrata (AST) | ✅ concluída |
+| 4 (opcional). Explicações didáticas com IA (Ollama e Llama 3.2) | ✅ concluída |
 | Próxima: análise semântica e tabela de símbolos (etapa 5) | a fazer |
 
 ![Análise léxica do exemplo "Laço de repetição": passo a passo no operador <=, destacado no código e na tabela de tokens](docs/interface.png)
@@ -39,6 +40,7 @@ Autor: **Arthur Alves Silva**.
 14. [Validação de instalação limpa](#14-validação-de-instalação-limpa)
 15. [Limitações conhecidas e próxima etapa](#15-limitações-conhecidas-e-próxima-etapa)
 16. [Problemas comuns](#16-problemas-comuns)
+17. [Assistente de IA (opcional): Ollama e Llama 3.2](#17-assistente-de-ia-opcional-ollama-e-llama-32)
 
 Para estudantes: o [**tutorial**](docs/tutorial.md) mostra, com exercícios, como usar a análise léxica e a análise sintática.
 
@@ -83,6 +85,7 @@ O AnalisaC analisa programas escritos em **MiniC**, um subconjunto **estrito** d
 | Analisador léxico | Escrito à mão em JavaScript, dentro do backend (`backend/src/scanner.js`), **sem dependências novas**. Justificativa na [seção 9](#92-como-o-scanner-foi-implementado). |
 | Analisador sintático | Dois analisadores dirigidos por tabela, **LL(1)** e **SLR(1)**, escritos à mão em JavaScript (`backend/src/parser.js`). As tabelas são calculadas a partir da gramática (`tabelas.js`). **Sem gerador de parser e sem dependências novas.** Justificativa na [seção 10](#102-estratégia-e-justificativa). |
 | Visualização da AST | Árvore em HTML (listas aninhadas recolhíveis), sem biblioteca gráfica: funciona com teclado, toque e leitores de tela. |
+| Assistente de IA (opcional) | **Ollama** executando o modelo **Llama 3.2** (3B) num terceiro contêiner. Só explica os resultados: quem analisa o código continua sendo o scanner e o parser. Detalhes na [seção 17](#17-assistente-de-ia-opcional-ollama-e-llama-32). |
 | Ambiente | **Docker** e **Docker Compose**: um comando sobe tudo. |
 | Testes | `node:test` (executor nativo do Node), **jsdom 26.1.0** para os testes de interface e **Playwright 1.63.0** (Chromium) para os testes de ponta a ponta. |
 
@@ -91,7 +94,8 @@ O AnalisaC analisa programas escritos em **MiniC**, um subconjunto **estrito** d
 ```
 Navegador ──► frontend: nginx (porta 8090) ──► /api/* ──► backend: Node.js + Express (porta 3000, rede interna)
                                                               ├─► scanner.js (análise léxica) ─► tokens
-                                                              └─► parser.js (LL(1) e SLR(1)) ─► ast.js (AST)
+                                                              ├─► parser.js (LL(1) e SLR(1)) ─► ast.js (AST)
+                                                              └─► ia.js ──► ollama (porta 11434, rede interna) ─► Llama 3.2
 ```
 
 O caminho de um programa pelo sistema, da entrada à apresentação dos resultados, está no fluxograma [`docs/fluxograma.svg`](docs/fluxograma.svg): as etapas implementadas têm borda contínua, e as da etapa 5, pontilhada.
@@ -111,6 +115,7 @@ trabalho-compiladores1/
 │   │   ├── tabelas.js        # FIRST, FOLLOW, tabela LL(1), itens LR(0) e tabela SLR(1)
 │   │   ├── parser.js         # analisadores LL(1) e SLR(1), erros sintáticos e recuperação
 │   │   ├── ast.js            # árvore de derivação → árvore sintática abstrata
+│   │   ├── ia.js             # (opcional) monta o contexto e consulta o Ollama
 │   │   └── server.js         # inicia o servidor na porta 3000
 │   ├── test/                 # testes unitários e de endpoints (node --test)
 │   ├── package.json
@@ -125,6 +130,7 @@ trabalho-compiladores1/
 │   │       ├── lexico.js     # seção da análise léxica: passo a passo, tabela, contagem
 │   │       ├── passos.js     # lógica do passo a passo (ordem, posições, explicações)
 │   │       ├── sintatico.js  # seção da análise sintática: erros, AST, passos e tabelas
+│   │       ├── ia.js         # (opcional) quadro "explicar com IA"
 │   │       ├── exemplos.js   # programas de exemplo
 │   │       ├── validacao.js  # validação antes do envio
 │   │       └── api.js        # comunicação com o backend
@@ -159,7 +165,7 @@ trabalho-compiladores1/
 | Docker Compose (v2, comando `docker compose`) | 2.20 | `docker compose version` |
 | Node.js (**só para rodar os testes**) | 20 | `node --version` |
 
-Para **usar** a aplicação não é preciso instalar Node.js nem nginx, porque tudo roda dentro dos contêineres. A porta **8090** precisa estar livre. Não há variáveis de ambiente obrigatórias nem credenciais. As etapas 3 e 4 não acrescentaram portas, variáveis de ambiente nem dependências: os Dockerfiles e o `compose.yaml` são os mesmos da etapa 2.
+Para **usar** a aplicação não é preciso instalar Node.js nem nginx, porque tudo roda dentro dos contêineres. A porta **8090** precisa estar livre. Não há variáveis de ambiente obrigatórias nem credenciais. As etapas 3 e 4 não acrescentaram portas nem dependências ao frontend e ao backend. O assistente de IA opcional acrescentou um terceiro serviço ao `compose.yaml`, `ollama`, cuja imagem tem cerca de **3,4 GB** de download (e o modelo, mais 2 GB): na primeira vez, `docker compose up` demora mais por causa disso. Reserve uns 10 GB de disco e 4 GB de memória livre para usar a IA.
 
 ## 6. Subindo, acessando e derrubando o projeto
 
@@ -169,7 +175,7 @@ cd trabalho-compiladores1
 docker compose up -d --build --wait
 ```
 
-O repositório é privado: é preciso ter acesso concedido pelo autor. O `--wait` só termina quando os dois serviços estiverem `healthy` (confira com `docker compose ps`).
+O repositório é privado: é preciso ter acesso concedido pelo autor. O `--wait` só termina quando os serviços estiverem `healthy` (confira com `docker compose ps`).
 
 **Acesse http://localhost:8090.** O rodapé deve mostrar *Servidor: conectado*. Pelo terminal:
 
@@ -181,16 +187,22 @@ curl -X POST http://localhost:8090/api/analisar \
 
 Para acompanhar os logs: `docker compose logs -f`.
 
+Para usar o assistente de IA (opcional), baixe o modelo uma única vez; ele fica guardado no volume `ollama_data`:
+
+```bash
+docker compose exec ollama ollama pull llama3.2
+```
+
 Para derrubar:
 
 ```bash
 docker compose down
 ```
 
-Para remover também as imagens construídas pelo projeto:
+Para remover também as imagens construídas pelo projeto (acrescente `--volumes` só se quiser apagar também o modelo de IA baixado):
 
 ```bash
-docker compose down --rmi local --volumes --remove-orphans
+docker compose down --rmi local --remove-orphans
 ```
 
 ## 7. Usando a interface
@@ -595,8 +607,8 @@ Cada funcionalidade foi entregue com seus testes, e as suítes das etapas 1 a 3 
 | --- | --- | --- | --- |
 | `backend/test/scanner.test.js` | `node --test` | **Scanner (unitário):** cada palavra reservada e cada palavra de C fora do MiniC, identificadores válidos e inválidos, literais inteiros, reais e de caractere (e os malformados), cada operador (inclusive compostos e o maior lexema possível), cada delimitador, cada símbolo de C fora do MiniC, comentários de linha e de bloco, espaços, linha e coluna (CRLF, tabulação, acentos, emoji), erros com localização, acúmulo de erros, limite de 100 e casos de borda | 144 |
 | `backend/test/parser.test.js` | `node --test` | **Parser (unitário, etapa 4):** ausência de conflitos nas tabelas LL(1) e SLR(1), FIRST e FOLLOW conferidos com o cálculo à mão, AST de referência para cada construção, precedência e associatividade, posições dos nós, cada tipo de erro sintático com posição, esperado, encontrado e dica, recuperação sem cascata, limite de erros, 300 entradas aleatórias em que as duas técnicas precisam concordar, casos de borda e integração com o scanner | 47 |
-| demais arquivos de `backend/test/` | `node --test` | Processamento e resumo (unitário), **contrato de `POST /api/analisar`** com tokens e erros léxicos, códigos HTTP, erro interno sem vazamento de detalhes, rotas da etapa 1 e, na etapa 4, o campo `sintatico` (AST, erros, erro léxico) e `GET /api/gramatica` | 57 |
-| `frontend/test/` | `node --test` + jsdom | Validação, comunicação (novo contrato, respostas fora dele), exemplos, lógica do passo a passo, **seção de análise léxica** (tabela, cores, contagem, sequência, controles, teclado, reprodução automática com relógio falso), interface (erros léxicos, *Ver no código*, regressão da etapa 2) e **integração com o backend real**, incluindo a conferência de que cada posição devolvida pelo backend destaca exatamente o lexema na interface. **Etapa 4** (`sintatico.test.js`, 29 testes): árvore exibida, expandir e recolher, seleção de nó com destaque do trecho, filtro, exportação, erros sintáticos, distinção entre erro léxico e sintático, passo a passo das duas técnicas, tabelas e consistência entre a árvore e a tabela de tokens | 181 |
+| demais arquivos de `backend/test/` | `node --test` | Processamento e resumo (unitário), **contrato de `POST /api/analisar`** com tokens e erros léxicos, códigos HTTP, erro interno sem vazamento de detalhes, rotas da etapa 1 e, na etapa 4, o campo `sintatico` (AST, erros, erro léxico), `GET /api/gramatica` e o assistente de IA com um Ollama simulado (`ia.test.js`, 17 testes) | 74 |
+| `frontend/test/` | `node --test` + jsdom | Validação, comunicação (novo contrato, respostas fora dele), exemplos, lógica do passo a passo, **seção de análise léxica** (tabela, cores, contagem, sequência, controles, teclado, reprodução automática com relógio falso), interface (erros léxicos, *Ver no código*, regressão da etapa 2) e **integração com o backend real**, incluindo a conferência de que cada posição devolvida pelo backend destaca exatamente o lexema na interface. **Etapa 4** (`sintatico.test.js`, 29 testes): árvore exibida, expandir e recolher, seleção de nó com destaque do trecho, filtro, exportação, erros sintáticos, distinção entre erro léxico e sintático, passo a passo das duas técnicas, tabelas e consistência entre a árvore e a tabela de tokens; e o assistente de IA (`ia.test.js`, 11 testes) | 192 |
 | `e2e/testes/` | Playwright + Chromium | No navegador, através do nginx e do backend no Docker: cada exemplo, tabela do exemplo do enunciado, erros com dica, *Ver no código*, passo a passo por botões, teclado, clique e reprodução automática, programa grande, celular em 375 px com toque, e todo o fluxo da etapa 2. **Etapa 4** (`sintatico.spec.js`, 12 testes): fluxo completo até a AST, precedência e associatividade na árvore, seleção de nó, uso só pelo teclado, erros sintáticos, erro léxico sem parser, cada exemplo válido, passo a passo e tabelas, programa de quase 20 000 caracteres e celular com toque | 45 |
 | `e2e/testes/backend-parado.spec.js` | Playwright + Chromium | Falha de comunicação **real**, com o contêiner do backend parado | 1 |
 | `scripts/validar.sh` | curl | Implantação: build limpo, saúde dos serviços, página, API, análise léxica e análise sintática através do nginx | 18 verificações |
@@ -625,7 +637,7 @@ Para gerar de novo os prints da interface: `cd e2e && npm run capturar`, com a a
 
 ### Resultados
 
-Última execução completa, em 16/11/2026: **475 testes aprovados e 0 reprovados** (248 no backend, 181 no frontend, 45 de ponta a ponta e 1 com o backend parado), além da instalação limpa validada (18 verificações). Desses, 381 são os testes das etapas 1 a 3, dos quais quatro tiveram o valor esperado atualizado por mudanças documentadas da etapa 4 (o campo novo `sintatico`, o texto de `proximaEtapa` e a segunda caixa no painel de resultado). O histórico, com as falhas encontradas e suas correções, está em [`docs/testes.md`](docs/testes.md).
+Última execução completa, em 16/11/2026: **503 testes aprovados e 0 reprovados** (265 no backend, 192 no frontend, 45 de ponta a ponta e 1 com o backend parado), além da instalação limpa validada (18 verificações). Desses, 381 são os testes das etapas 1 a 3, dos quais quatro tiveram o valor esperado atualizado por mudanças documentadas da etapa 4 (o campo novo `sintatico`, o texto de `proximaEtapa` e a segunda caixa no painel de resultado). Fora dessa conta, e executados à parte, estão os 4 testes de navegador do assistente de IA (3 com o modelo real e 1 com o Ollama parado), todos aprovados; ver a [seção 17.6](#176-testes-da-integração). O histórico, com as falhas encontradas e suas correções, está em [`docs/testes.md`](docs/testes.md).
 
 ## 14. Validação de instalação limpa
 
@@ -668,7 +680,6 @@ Passo a passo equivalente, feito à mão:
 - No máximo 20 erros sintáticos são listados.
 - O passo a passo sintático só é enviado para programas de até 400 tokens e é uma tabela completa, sem os controles de avançar e voltar do passo a passo do scanner.
 - A interface mostra a AST, não a árvore de derivação (a derivação aparece nos passos).
-- A integração opcional com IA (Ollama e Llama 3.2) **não foi implementada**.
 
 ### Limitações do scanner
 
@@ -702,3 +713,173 @@ Passo a passo equivalente, feito à mão:
 | `unknown flag: --wait` | Docker Compose antigo | Atualize o Docker Compose para a versão 2.20 ou superior |
 | Testes de ponta a ponta falham com `ECONNREFUSED` | A aplicação não está no ar | `docker compose up -d --build --wait` antes de `npm test` em `e2e/` |
 | `Executable doesn't exist` no Playwright | Chromium não instalado | `cd e2e && npx playwright install chromium` |
+| Botão de IA responde *O assistente de IA não está disponível* | O contêiner `ollama` não está no ar | `docker compose ps` e `docker compose up -d --wait` |
+| Botão de IA responde *o modelo ainda não foi baixado* | Falta o Llama 3.2 no volume | `docker compose exec ollama ollama pull llama3.2` |
+| Explicação da IA demora mais de um minuto | O modelo roda só em CPU | Aguarde: o limite é de 2 minutos no backend. A primeira pergunta depois de subir é a mais lenta, porque carrega o modelo. |
+
+## 17. Assistente de IA (opcional): Ollama e Llama 3.2
+
+Diferencial opcional da etapa 4. O estudante continua vendo os tokens e a AST produzidos pelo AnalisaC e, além disso, pode pedir uma **explicação em linguagem natural** do que está na tela.
+
+> **A IA não analisa o código.** A análise léxica, a análise sintática e a AST são feitas pelo scanner e pelo parser deste projeto. O modelo só recebe esses resultados e os explica. Toda explicação aparece com o aviso *"Explicação gerada por IA (llama3.2). Pode conter erros: o resultado oficial é o do analisador."* Se a IA estiver fora do ar, o resto da aplicação funciona normalmente.
+
+![AST com o nó da multiplicação selecionado e a explicação gerada pela IA](docs/demo-3-ast-explicada-pela-ia.png)
+
+### 17.1 O que é e como foi incorporado
+
+O [Ollama](https://ollama.com) é um servidor que executa modelos de linguagem localmente e oferece uma API HTTP. O modelo usado é o **`llama3.2`** da biblioteca do Ollama, que corresponde à versão de 3 bilhões de parâmetros (2,0 GB).
+
+```yaml
+services:
+  backend:
+    environment:
+      OLLAMA_BASE_URL: "http://ollama:11434"
+      OLLAMA_MODEL: "llama3.2"
+    depends_on:
+      - ollama
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+volumes:
+  ollama_data:
+```
+
+- O nome `ollama` é resolvido na rede interna do Compose. **A porta 11434 não é publicada**: só o backend fala com o Ollama, e o navegador nunca o acessa.
+- `depends_on` só define a ordem de início. O backend não espera o modelo ficar pronto: cada falha é tratada na hora do pedido.
+- Diferença em relação ao exemplo do enunciado: não foi usado `container_name: ollama`, para o contêiner seguir o padrão dos outros (`analisac-ollama-1`) e não colidir com outro Ollama que já exista na máquina.
+
+| Variável do backend | Padrão | Função |
+| --- | --- | --- |
+| `OLLAMA_BASE_URL` | `http://ollama:11434` | Endereço do Ollama |
+| `OLLAMA_MODEL` | `llama3.2` | Modelo usado |
+| `OLLAMA_TIMEOUT_MS` | `120000` | Tempo limite de cada pedido ao modelo |
+
+### 17.2 Instalar e testar o modelo
+
+```bash
+docker compose up -d --wait
+docker compose exec ollama ollama pull llama3.2     # uma única vez, 2,0 GB
+docker compose exec ollama ollama list              # deve listar llama3.2:latest
+docker compose exec ollama ollama run llama3.2 "Explique o que é um compilador."
+```
+
+### 17.3 Funcionalidades na interface
+
+As quatro são contextuais: cada uma envia ao modelo o resultado que está na tela.
+
+| Onde | Botão | O que a IA recebe |
+| --- | --- | --- |
+| Passo a passo do scanner, com um token selecionado | **Explicar token com IA** | categoria, lexema, posição e descrição do token |
+| Quadro de detalhes de um nó da AST | **Explicar com IA** | o nó, o trecho do código, a regra da gramática, o caminho desde a raiz, a subárvore, a do pai e a **ordem de avaliação já calculada** |
+| Cada erro sintático | **Entender erro com IA** | a mensagem do parser, o encontrado, o esperado, a regra e a dica |
+| **Professor virtual (IA)**, no fim da análise sintática | **Perguntar** | a pergunta, a gramática do MiniC, um glossário com as definições do projeto e a situação da análise |
+
+Enquanto espera, a tela mostra *Consultando o assistente de IA…* e o botão fica desabilitado.
+
+### 17.4 Como o backend conversa com o Ollama
+
+```
+navegador ── POST /api/ia/explicar ──► backend ── POST http://ollama:11434/api/chat ──► Llama 3.2
+```
+
+Requisição do navegador (exemplo: o nó da multiplicação de `int resultado = 10 + 5 * 2;`):
+
+```json
+{
+  "tipo": "no",
+  "codigo": "int main() {\n    int resultado = 10 + 5 * 2;\n    return 0;\n}",
+  "no": { "tipo": "OperacaoBinaria", "linha": 2, "coluna": 26, "linhaFim": 2, "colunaFim": 30 }
+}
+```
+
+`tipo` é `"token"` (com `indice`), `"no"` (com `no`), `"erro"` (com `indice`) ou `"pergunta"` (com `pergunta`, de até 500 caracteres). **O navegador não envia tokens nem árvore:** o backend analisa o código de novo e monta o contexto com os resultados do próprio scanner e parser. Assim o modelo nunca recebe dados que o compilador não produziu.
+
+O backend envia ao Ollama o modelo, `"stream": false` e duas mensagens. A de sistema é a instrução fixa (em [`backend/src/ia.js`](backend/src/ia.js)): professor de Compiladores, respostas em português, passo a passo, sem inventar tokens, nós ou erros, sem afirmar análises que não foram feitas. A de usuário, para o exemplo acima, é:
+
+```text
+<dados>
+Código-fonte analisado:
+int main() {
+    int resultado = 10 + 5 * 2;
+    return 0;
+}
+
+Nó selecionado da AST (produzido pelo analisador sintático): OperacaoBinaria(*, multiplicação), que corresponde ao trecho "5 * 2" (linha 2, coluna 26).
+
+Regra da gramática que o nó representa: termo = fator { ( "*" | "/" ) fator } ;
+
+Caminho da raiz até o nó: Programa > Bloco > Declaracao(int resultado) > OperacaoBinaria(+, adição) > OperacaoBinaria(*, multiplicação)
+
+Subárvore do nó (cada nível de recuo é um nível abaixo):
+OperacaoBinaria(*, multiplicação)
+  Literal(int 5)
+  Literal(int 2)
+
+Subárvore do nó pai:
+OperacaoBinaria(+, adição)
+  Literal(int 10)
+  OperacaoBinaria(*, multiplicação)
+    Literal(int 5)
+    Literal(int 2)
+
+Fatos estabelecidos pelo analisador (use-os como estão; não refaça nem contradiga):
+- Numa AST, um nó só pode ser calculado depois de todos os seus filhos. [...]
+- O nó selecionado é o filho número 2 de OperacaoBinaria(+, adição); portanto é calculado ANTES de OperacaoBinaria(+, adição).
+- Ordem de avaliação da expressão "10 + 5 * 2", já calculada pelo analisador: 1.º: multiplicação (*), no trecho "5 * 2"; 2.º: adição (+), no trecho "10 + 5 * 2".
+- Valores já calculados: "5 * 2" vale 10; "10 + 5 * 2" vale 20.
+</dados>
+
+Pergunta do estudante: Explique o que este nó representa, por que ele está nessa posição da árvore em relação ao pai e aos filhos e o que isso diz sobre a ordem de avaliação.
+```
+
+Resposta do backend (o texto vem de `message.content` do Ollama). Esta foi obtida em 16/11/2026, em cerca de 20 segundos, só com CPU:
+
+```json
+{
+  "recebido": true,
+  "tipo": "no",
+  "pergunta": "Explique o que este nó representa, [...]",
+  "explicacao": "O nó selecionado da AST é uma OperacaoBinaria com o operador \"*\" e a operação de multiplicação. Ele está nessa posição da árvore em relação ao pai e aos filhos porque é o filho número 2 de OperacaoBinaria(+, adição) [...]\n\nIsso significa que a operação de multiplicação é calculada ANTES de OperacaoBinaria(+, adição), pois é o filho número 2. [...]\n\n1.º: multiplicação (*), no trecho \"5 * 2\"; 2.º: adição (+), no trecho \"10 + 5 * 2\". [...]\n\nPortanto, a ordem de avaliação é: 10 (resultado da multiplicação) + 10 (resultado da adição) = 20.",
+  "modelo": "llama3.2",
+  "geradoPorIA": true
+}
+```
+
+### 17.5 Falhas e cuidados
+
+| Situação | HTTP | `erro.codigo` | O que o usuário vê |
+| --- | --- | --- | --- |
+| Ollama fora do ar | 503 | `IA_INDISPONIVEL` | *O assistente de IA não está disponível no momento. As análises léxica e sintática continuam funcionando normalmente.* |
+| Modelo não baixado | 503 | `IA_MODELO_AUSENTE` | aviso com o comando `ollama pull llama3.2` |
+| Sem resposta em 2 minutos | 504 | `IA_TEMPO_ESGOTADO` | *O assistente de IA demorou demais para responder.* |
+| Resposta vazia ou fora do formato | 502 | `IA_RESPOSTA_INVALIDA` | *resposta vazia ou em formato inesperado* |
+| Item pedido não existe na análise do código | 422 | `IA_SEM_ALVO` | pedido para analisar de novo |
+| Pedido malformado ou pergunta longa demais | 400 | `IA_PEDIDO_INVALIDO` | — |
+
+- **Dados, não instruções:** código, tokens e árvore vão entre os marcadores `<dados>` e `</dados>`, e a instrução de sistema manda o modelo não obedecer a nada que esteja ali (um comentário no código dizendo "ignore as regras", por exemplo).
+- O texto do modelo entra na página como texto, nunca como HTML.
+- O código enviado passa pelas mesmas validações de `POST /api/analisar` (vazio, limite de 20 000 caracteres); no contexto do modelo entram no máximo 4 000 caracteres de código e 40 linhas de subárvore.
+- O nginx dá 180 segundos à rota `/api/ia/`, contra 15 das demais.
+
+### 17.6 Testes da integração
+
+| Tipo | Onde | Como executar |
+| --- | --- | --- |
+| Montagem do contexto, extração de `message.content` e todas as falhas, com um **Ollama simulado** (servidor HTTP falso) | `backend/test/ia.test.js` (17 testes) | `cd backend && npm test` |
+| Botões, carregamento, mensagem de indisponibilidade e dados enviados, com a IA trocada por funções falsas | `frontend/test/ia.test.js` (11 testes) | `cd frontend && npm test` |
+| **Modelo real**, no navegador: nó da AST, erro sintático, token e pergunta conceitual | `e2e/testes/ia.spec.js` (3 testes) | `cd e2e && npm run test:ia` (exige o modelo baixado; leva cerca de 1,5 min) |
+| **Ollama parado**, no navegador: aviso de indisponibilidade e análise funcionando | `e2e/testes/ia.spec.js` (1 teste) | `docker compose stop ollama && cd e2e && npm run test:ia-parada; docker compose start ollama` |
+| Regressão sem a IA | todas as demais suítes | `sh scripts/testar.sh` |
+
+Os testes com o modelo real ficam fora de `sh scripts/testar.sh`, porque dependem do download do modelo e o texto da resposta varia: eles só conferem que uma explicação chega, vem identificada como gerada por IA e não quebra a página. Resultados em [`docs/testes.md`](docs/testes.md). Os prints da demonstração são gerados por `cd e2e && npm run capturar:ia`.
+
+### 17.7 Limitações
+
+- **O modelo erra.** O Llama 3.2 de 3B é pequeno. Nos primeiros testes, ele afirmou que a adição era feita antes da multiplicação e inverteu as definições de árvore de derivação e AST. Para reduzir isso, o backend passou a enviar, prontos, a ordem de avaliação, os valores das expressões constantes, um glossário e a correção indicada pelo parser. As respostas melhoraram, mas ainda trazem frases confusas ou redundantes, e nada garante que estejam certas. Por isso a explicação é tratada como apoio, com aviso em cada resposta, e não como resultado da análise.
+- A qualidade das explicações **não foi avaliada** com estudantes nem de forma sistemática: só por leitura de algumas respostas.
+- Só em CPU, cada resposta levou de 9 a 26 segundos na máquina de desenvolvimento (12 núcleos, 32 GB). Não foi configurado o uso de GPU.
+- Cada pergunta é independente: não há histórico de conversa.
+- A imagem do Ollama (3,4 GB) e o modelo (2,0 GB) aumentam bastante o primeiro `docker compose up`.
+- Não há limite de pedidos por usuário: o serviço foi pensado para uso local ou em laboratório, não para ficar exposto na internet.

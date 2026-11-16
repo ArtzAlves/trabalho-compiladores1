@@ -8,6 +8,7 @@ Este arquivo registra as execuções relevantes dos testes automatizados durante
 | --- | --- | --- | --- | --- |
 | Backend — scanner (etapa 3) | `backend/test/scanner.test.js` | `node --test` | Unitário | `cd backend && npm test` |
 | Backend — parser, tabelas e AST (etapa 4) | `backend/test/parser.test.js` | `node --test` | Unitário | `cd backend && npm test` |
+| Backend — assistente de IA, com Ollama simulado (opcional) | `backend/test/ia.test.js` | `node --test` | Unitário e endpoint | `cd backend && npm test` |
 | Backend — rotas da etapa 1 | `backend/test/api.test.js` | `node --test` | Endpoints / regressão | `cd backend && npm test` |
 | Backend — validação | `backend/test/validacao.test.js` | `node --test` | Unitário | `cd backend && npm test` |
 | Backend — processamento | `backend/test/processamento.test.js` | `node --test` | Unitário | `cd backend && npm test` |
@@ -23,9 +24,64 @@ Este arquivo registra as execuções relevantes dos testes automatizados durante
 | Navegador → nginx → backend | `e2e/testes/fluxo.spec.js` | Playwright (Chromium) | Ponta a ponta / regressão | `cd e2e && npm test` |
 | Análise léxica no navegador (etapa 3) | `e2e/testes/lexico.spec.js` | Playwright (Chromium, desktop e celular com toque) | Ponta a ponta | `cd e2e && npm test` |
 | Análise sintática no navegador (etapa 4) | `e2e/testes/sintatico.spec.js` | Playwright (Chromium, desktop e celular com toque) | Ponta a ponta | `cd e2e && npm test` |
+| Assistente de IA no navegador (opcional; fora da suíte padrão) | `e2e/testes/ia.spec.js` | Playwright (Chromium) | Ponta a ponta, com o modelo real e com o Ollama parado | `cd e2e && npm run test:ia` e `npm run test:ia-parada` |
 | Backend fora do ar | `e2e/testes/backend-parado.spec.js` | Playwright (Chromium) | Ponta a ponta / falha real | `cd e2e && npm run test:backend-parado` |
 | Instalação limpa | `scripts/validar.sh`, `scripts/validar.ps1` | curl / PowerShell | Implantação e ambiente | `sh scripts/validar.sh` |
 | Tudo em sequência | `scripts/testar.sh` | — | Regressão completa | `sh scripts/testar.sh` |
+
+## Execuções — etapa 4, diferencial opcional: assistente de IA com Ollama e Llama 3.2 (16/11/2026)
+
+Ambiente: o mesmo da etapa 4, mais a imagem `ollama/ollama:latest` e o modelo `llama3.2:latest` (2,0 GB), executado só em CPU (12 núcleos, 32 GB de memória).
+
+### 1. Infraestrutura (testes manuais, com os comandos e as saídas observadas)
+
+| Verificação | Comando | Esperado | Observado |
+| --- | --- | --- | --- |
+| O contêiner do Ollama inicia | `docker compose up -d --build --wait` | três serviços `healthy` | `analisac-ollama-1 Healthy`, `analisac-backend-1 Healthy`, `analisac-frontend-1 Healthy` |
+| O modelo é instalado | `docker compose exec ollama ollama pull llama3.2` | `success` | `success` |
+| O modelo está disponível | `docker compose exec ollama ollama list` | `llama3.2:latest` | `llama3.2:latest  a80c4f17acd5  2.0 GB` |
+| O backend alcança `http://ollama:11434` | `POST /api/ia/explicar` através do nginx | HTTP 200 com `explicacao` | HTTP 200 em 19 s |
+| O volume persiste ao recriar os contêineres | `sh scripts/validar.sh` (derruba, reconstrói sem cache e sobe) e depois `ollama list` | o modelo continua listado | continuou listado, sem novo download |
+| A aplicação funciona após reiniciar os serviços | `docker compose stop ollama`, `docker compose start ollama` e novo pedido | explicação devolvida | devolvida |
+
+**Defeito encontrado e corrigido antes desse teste:** `scripts/validar.sh` e `validar.ps1` usavam `docker compose down --volumes`, o que apagaria o modelo a cada validação. O `--volumes` foi retirado dos dois scripts.
+
+### 2. Comunicação e falhas (automatizados, com Ollama simulado)
+
+- **Comando:** `cd backend && node --test test/ia.test.js`
+- **Resultado:** 17 aprovados, 0 reprovados. Cobrem: contexto montado com os dados reais do scanner e do parser, envio de `model`, `messages` e `stream: false`, extração de `message.content`, serviço fora do ar, modelo ausente (404), erro interno, tempo limite, resposta vazia, sem `message.content` ou que não é JSON, pedidos inválidos e a rota respondendo 503 enquanto `POST /api/analisar` continua funcionando.
+
+### 3. Funcionais com o modelo real
+
+- **Comando:** `cd e2e && npm run test:ia` (navegador → nginx → backend → Ollama)
+- **Resultado:** 3 aprovados em 1,3 min: explicação do nó da multiplicação (20,9 s), do erro sintático (16,6 s) e de um token mais uma pergunta conceitual (38,6 s).
+- Esses testes conferem que a explicação chega e vem identificada como gerada por IA. **Não conferem se o texto está certo**: isso foi avaliado por leitura, abaixo.
+
+### 4. Qualidade das respostas (leitura das respostas, sem medida)
+
+| Pedido | Primeira resposta | Problema | Correção no contexto enviado | Resposta depois |
+| --- | --- | --- | --- | --- |
+| Nó `*` de `10 + 5 * 2` | "a operação de adição é realizada antes da operação de multiplicação […] resultando em 100" | **errada**: ordem invertida e conta inventada | o backend passou a enviar a ordem de avaliação (pós-ordem da AST) e os valores das subexpressões constantes, como "fatos estabelecidos pelo analisador"; temperatura 0 | ordem correta (multiplicação primeiro) e valores corretos (10 e 20), com uma frase final mal redigida |
+| Pergunta "diferença entre árvore de derivação e AST" | chamou a árvore de derivação de "abstrata" e a AST de "concreta" | **invertida** | glossário com as definições do projeto | correta |
+| Erro de falta de `;` | propôs acrescentar um operador aritmético | **correção errada**: leu a lista de esperados como exigência conjunta | aviso de que a lista é de alternativas e a correção indicada pelo parser | correção certa (acrescentar `;` na linha 2), com uma frase intermediária ainda confusa |
+| Token `resultado` | explicou a categoria e a função do identificador | nenhum observado | — | — |
+
+Conclusão registrada no README: as respostas melhoraram com os fatos calculados pelo analisador, mas o modelo continua sujeito a erro; por isso cada resposta traz o aviso de que foi gerada por IA.
+
+### 5. Indisponibilidade
+
+- **Comando:** `docker compose stop ollama && cd e2e && npm run test:ia-parada; docker compose start ollama`
+- **Resultado:** 1 aprovado. Com o Ollama parado, o botão mostra *O assistente de IA não está disponível…*, a árvore continua respondendo e uma nova análise devolve os 18 tokens.
+
+### 6. Regressão
+
+- **Comando:** `sh scripts/testar.sh` e `sh scripts/validar.sh`
+- **Resultado:** 265 (backend) + 192 (frontend) + 45 (ponta a ponta) + 1 (backend parado) = **503 aprovados, 0 reprovados**; instalação limpa validada com 18 verificações. O scanner, o parser e a AST não foram alterados pela integração.
+
+### Não executado
+
+- Uso de GPU; outros modelos; avaliação das explicações com estudantes.
+- No Windows, a integração com o Ollama não foi testada.
 
 ## Execuções — etapa 4: análise sintática e AST (15 e 16/11/2026)
 
