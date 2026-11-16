@@ -3,8 +3,9 @@
 // possam usar um DOM simulado (jsdom) e um backend falso.
 import { EXEMPLOS } from "./exemplos.js";
 import { validarCodigo, contarTexto } from "./validacao.js";
-import { enviarCodigo, verificarServidor, MENSAGEM_INESPERADA } from "./api.js";
+import { enviarCodigo, verificarServidor, buscarGramatica, MENSAGEM_INESPERADA } from "./api.js";
 import { mostrarLexico } from "./lexico.js";
+import { mostrarSintatico } from "./sintatico.js";
 
 const TITULOS = {
   sucesso: "Análise léxica concluída",
@@ -22,6 +23,7 @@ export function iniciar({
   documento,
   enviar = enviarCodigo,
   verificar = verificarServidor,
+  gramatica = buscarGramatica,
   exemplos = EXEMPLOS,
   exemploInicial = exemplos[0]?.id,
   relogio = globalThis,
@@ -37,9 +39,11 @@ export function iniciar({
   const resultado = $("resultado");
   const selo = $("selo-servidor");
   const secaoAnalise = $("analise-lexica");
+  const secaoSintatica = $("analise-sintatica");
 
   let enviando = false;
   let analise = null; // controle da seção de análise léxica em exibição
+  let sintatica = null; // controle da seção de análise sintática em exibição
 
   function criar(tag, classe, texto) {
     const elemento = documento.createElement(tag);
@@ -106,6 +110,7 @@ export function iniciar({
     resultado.dataset.tipo = tipoConhecido;
     if (tipoConhecido === "sucesso") resultado.dataset.lexico = comErros ? "erros" : "ok";
     else delete resultado.dataset.lexico;
+    delete resultado.dataset.sintatico;
 
     const caixa = criar("div", `aviso aviso-${comErros ? "lexico" : tipoConhecido}`);
     caixa.append(criar("p", "aviso-titulo", comErros ? TITULO_ERROS_LEXICOS : TITULOS[tipoConhecido]));
@@ -129,6 +134,27 @@ export function iniciar({
       if (dados.proximaEtapa) caixa.append(criar("p", "aviso-nota", dados.proximaEtapa));
     }
     resultado.append(caixa);
+    if (tipoConhecido === "sucesso" && dados?.sintatico) resultado.append(resumoSintatico(dados.sintatico));
+  }
+
+  // Segunda caixa do resultado: situação da análise sintática (etapa 4), separada da léxica
+  function resumoSintatico(sintatico) {
+    const total = (sintatico.erros?.length ?? 0) + (sintatico.errosOmitidos ?? 0);
+    const situacao = !sintatico.executado ? "nao-executada" : sintatico.sucesso ? "ok" : "erros";
+    resultado.dataset.sintatico = situacao;
+    const caixa = criar("div", `aviso aviso-sintatico-${situacao}`);
+    const textos = {
+      "nao-executada": ["Análise sintática não executada", sintatico.motivo],
+      ok: ["Análise sintática concluída", "O programa segue a gramática do MiniC: a árvore sintática abstrata (AST) foi construída."],
+      erros: ["Erros sintáticos encontrados", `${total} ${total === 1 ? "erro sintático" : "erros sintáticos"}. O primeiro: ${sintatico.erros?.[0]?.mensagem ?? ""}`],
+    };
+    caixa.append(criar("p", "aviso-titulo", textos[situacao][0]), criar("p", "aviso-mensagem", textos[situacao][1]));
+    if (situacao !== "nao-executada" && secaoSintatica) {
+      const link = criar("a", "link", situacao === "ok" ? "Ver a árvore" : "Ver os erros sintáticos");
+      link.href = "#analise-sintatica";
+      caixa.append(link);
+    }
+    return caixa;
   }
 
   // Mostra (ou esconde) a seção com o passo a passo, a tabela e a contagem de tokens
@@ -137,6 +163,14 @@ export function iniciar({
     analise = null;
     if (resposta.tipo === "sucesso" && resposta.resultado && secaoAnalise) {
       analise = mostrarLexico({ documento, destino: secaoAnalise, dados: resposta.resultado, codigo, relogio });
+    }
+    sintatica = null;
+    if (!secaoSintatica) return;
+    if (resposta.tipo === "sucesso" && resposta.resultado?.sintatico) {
+      sintatica = mostrarSintatico({ documento, destino: secaoSintatica, dados: resposta.resultado, codigo, buscarGramatica: gramatica });
+    } else {
+      secaoSintatica.hidden = true;
+      secaoSintatica.replaceChildren();
     }
   }
 
@@ -230,5 +264,5 @@ export function iniciar({
       selo.className = `selo ${ok ? "ok" : "erro"}`;
     });
 
-  return { analisar, carregarExemplo, verificacao, analise: () => analise };
+  return { analisar, carregarExemplo, verificacao, analise: () => analise, sintatica: () => sintatica };
 }

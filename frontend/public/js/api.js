@@ -3,7 +3,7 @@
 //
 // enviarCodigo nunca lança exceção: devolve um objeto com "tipo", que é um de
 //   "sucesso"     → o backend recebeu e analisou o código. Em "resultado" vêm
-//                   sucesso, tokens, erros, comentarios, resumo e proximaEtapa;
+//                   sucesso, tokens, erros, comentarios, resumo, sintatico e proximaEtapa;
 //                   erros léxicos também chegam aqui (resultado.sucesso = false);
 //   "entrada"     → o backend recusou o código informado (vazio, em branco, grande demais);
 //   "requisicao"  → o pedido não seguiu o contrato da API;
@@ -69,5 +69,17 @@ export async function verificarServidor({ url = "/api/saude", fetch: buscar = gl
     return resposta.ok && (await resposta.json()).status === "ok";
   } catch {
     return false;
+  }
+}
+
+// Gramática e tabelas de análise (etapa 4). Devolve null se não conseguir carregar.
+export async function buscarGramatica({ url = "/api/gramatica", fetch: buscar = globalThis.fetch } = {}) {
+  try {
+    const resposta = await buscar(url);
+    if (!resposta.ok) return null;
+    const g = await resposta.json();
+    return Array.isArray(g?.ebnf) && g.ll1 && g.slr1 ? g : null;
+  } catch {
+    return null;
   }
 }

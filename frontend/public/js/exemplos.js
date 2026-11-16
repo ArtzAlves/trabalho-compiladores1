@@ -1,7 +1,8 @@
 // Programas de exemplo exibidos no seletor da interface.
 // Todos usam construções do subconjunto MiniC (ver docs/minic.md), exceto os
 // marcados com comErros, que contêm erros de propósito para demonstrar a
-// detecção de erros léxicos (etapa 3) e sintáticos (etapa 4).
+// detecção de erros léxicos (etapa 3) e sintáticos (etapa 4). Com erro léxico,
+// o parser não é executado: o exemplo "com-erros" mostra isso.
 export const EXEMPLOS = [
   {
     id: "declaracao",
@@ -97,7 +98,7 @@ export const EXEMPLOS = [
     titulo: "Programa com erros intencionais",
     comErros: true,
     demonstra:
-      "Entrada inválida de propósito: caractere desconhecido (@), que já é um erro léxico, e dois erros sintáticos (expressão incompleta e ponto e vírgula ausente), que só serão detectados na etapa 4.",
+      "Entrada inválida de propósito: caractere desconhecido (@), que já é um erro léxico, e dois erros sintáticos (expressão incompleta e ponto e vírgula ausente), que a análise sintática aponta depois que o erro léxico é corrigido (troque 10 @ 2 por 10).",
     codigo: `int main() {
     int x;
     x = 10 @ 2;

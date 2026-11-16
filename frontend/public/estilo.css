@@ -424,3 +424,71 @@ code { font-family: var(--mono); font-size: 0.9em; }
   .visor { max-height: 360px; }
   .rolagem { max-height: 420px; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Etapa 4: análise sintática (erros, AST, passo a passo e tabelas)   */
+/* ------------------------------------------------------------------ */
+.aviso + .aviso { margin-top: 12px; }
+.aviso-sintatico-ok { border-color: var(--verde); }
+.aviso-sintatico-ok .aviso-titulo { color: var(--verde); }
+.aviso-sintatico-erros { border-color: var(--vinho); }
+.aviso-sintatico-erros .aviso-titulo { color: var(--vinho); }
+.aviso-sintatico-nao-executada { border-color: var(--cinza); border-style: dashed; }
+.aviso-sintatico-nao-executada .aviso-titulo { color: var(--cinza); }
+a.link { color: var(--vinho); }
+
+#analise-sintatica > section, #analise-sintatica > details { margin-top: 22px; }
+.erros-sintaticos ol { margin: 0; padding-left: 1.4em; }
+.erros-sintaticos li { margin-bottom: 14px; }
+.erro-detalhes { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 6px 0; font-size: 0.92rem; }
+.erro-detalhes dt { color: var(--cinza); }
+.erro-detalhes dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.erro-detalhes code { font-family: var(--mono); font-size: 0.86rem; }
+
+.barra-arvore { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 10px 0; }
+.barra-arvore button, .barra-arvore select { min-height: 40px; }
+.contagem-passos { color: var(--cinza); font-size: 0.92rem; }
+
+.arvore-e-codigo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.lado-arvore { max-height: 560px; overflow: auto; border: 1px solid var(--linha); border-radius: 6px; padding: 10px; background: #fff; }
+.arvore-ast, .arvore-ast ul { list-style: none; margin: 0; padding: 0; }
+.arvore-ast ul { margin-left: 13px; padding-left: 13px; border-left: 1px dashed var(--linha); }
+.no-linha { display: flex; align-items: center; gap: 4px; min-height: 34px; }
+.arvore-ast button.alternar, .alternar-vazio { flex: 0 0 30px; width: 30px; height: 30px; padding: 0; text-align: center; color: var(--cinza); }
+.arvore-ast button.alternar { border: 1px solid var(--linha); border-radius: 4px; background: var(--papel); cursor: pointer; font-size: 0.9rem; }
+.arvore-ast button.no-rotulo { flex: 1; min-width: 0; text-align: left; background: none; border: 1px solid transparent; border-left: 4px solid var(--linha); border-radius: 4px; padding: 5px 8px; color: var(--tinta); font: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.arvore-ast button.no-rotulo:hover { background: var(--areia); color: var(--tinta); }
+.no-estrutura > .no-linha > .no-rotulo { border-left-color: var(--cinza); }
+.no-declaracao > .no-linha > .no-rotulo { border-left-color: var(--ambar); }
+.no-comando > .no-linha > .no-rotulo { border-left-color: var(--vinho); }
+.no-expressao > .no-linha > .no-rotulo { border-left-color: var(--verde); }
+.no-papel { color: var(--cinza); font-style: italic; }
+.no-categoria { color: var(--cinza); font-size: 0.82rem; }
+.no-ast.selecionado > .no-linha > .no-rotulo { background: var(--vinho-claro); border-color: var(--vinho); font-weight: bold; }
+.no-ast.filtrado > .no-linha > .no-rotulo { outline: 2px dashed var(--ambar); outline-offset: 1px; }
+
+.codigo-sintatico, .arvore-texto { font-family: var(--mono); font-size: 0.88rem; line-height: 1.55; background: #fff; border: 1px solid var(--linha); border-radius: 6px; padding: 10px; margin: 6px 0; overflow: auto; max-height: 420px; white-space: pre; tab-size: 4; }
+.numero-linha { color: var(--cinza); user-select: none; margin-right: 12px; }
+mark.trecho { background: #ffe08a; color: inherit; border-bottom: 2px solid var(--vinho); border-radius: 2px; }
+.detalhe-no { border: 1px solid var(--linha); border-radius: 6px; padding: 10px; background: var(--papel); }
+.detalhe-titulo { margin: 0 0 4px; font-weight: bold; color: var(--vinho); }
+.json-ast { width: 100%; font-family: var(--mono); font-size: 0.82rem; margin-top: 10px; }
+
+.rolagem-tabela { overflow: auto; max-height: 440px; border: 1px solid var(--linha); border-radius: 6px; background: #fff; }
+.tabela-passos { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+.tabela-passos th, .tabela-passos td { padding: 5px 9px; border-bottom: 1px solid var(--linha); text-align: left; vertical-align: top; }
+.tabela-passos thead th { position: sticky; top: 0; background: var(--areia); z-index: 1; }
+.tabela-passos .mono { font-family: var(--mono); font-size: 0.82rem; white-space: nowrap; }
+.tabela-analise td, .tabela-analise th { border-right: 1px solid var(--linha); }
+.tabela-analise tbody th { position: sticky; left: 0; background: var(--papel); }
+tr.passo-erro td { background: var(--vinho-claro); }
+.gramatica-corpo h4 { margin: 16px 0 6px; color: var(--vinho); font-weight: normal; font-size: 1rem; }
+
+@media (max-width: 860px) {
+  .arvore-e-codigo { grid-template-columns: minmax(0, 1fr); }
+  .lado-arvore { max-height: 420px; }
+  .arvore-ast ul { margin-left: 8px; padding-left: 8px; }
+}
+
+/* Um elemento com o atributo hidden nunca aparece, mesmo que outra regra defina display */
+#analise-sintatica [hidden] { display: none !important; }

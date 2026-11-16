@@ -55,7 +55,7 @@
         <h2 id="titulo-resultado">Resultado</h2>
       </div>
       <div id="resultado" role="status" aria-live="polite" aria-busy="false">
-        <p class="vazio">Escolha um exemplo ou escreva um programa e clique em <strong>Analisar código</strong>. Os tokens e os erros léxicos aparecerão aqui.</p>
+        <p class="vazio">Escolha um exemplo ou escreva um programa e clique em <strong>Analisar código</strong>. Os tokens, a árvore sintática e os erros aparecerão aqui.</p>
       </div>
 
       <details class="ajuda" id="ajuda">
@@ -65,14 +65,24 @@
         <p>Em <code>soma = soma + 1;</code> há 6 tokens: <code>soma</code> (identificador), <code>=</code> (operador), <code>soma</code> (identificador), <code>+</code> (operador), <code>1</code> (literal inteiro) e <code>;</code> (delimitador). Espaços e comentários só separam lexemas e não viram tokens.</p>
         <p><strong>Passo a passo:</strong> depois de analisar, use os botões da seção <em>Passo a passo do scanner</em>, ou clique no código analisado e use as setas <kbd>←</kbd> <kbd>→</kbd> e as teclas <kbd>Home</kbd> e <kbd>End</kbd>. Clicar num token, no código ou na tabela, leva até ele.</p>
       </details>
+
+      <details class="ajuda" id="ajuda-sintatica">
+        <summary>O que o analisador sintático faz?</summary>
+        <p>O <strong>analisador sintático</strong> (ou <em>parser</em>) é a segunda fase do compilador. Ele recebe a sequência de tokens e verifica se a <strong>ordem</strong> deles segue a <strong>gramática</strong> da linguagem. O scanner reconhece as palavras; o parser entende como elas formam frases.</p>
+        <p>São três representações diferentes do mesmo programa. A <strong>sequência de tokens</strong> é uma lista plana. A <strong>árvore de derivação</strong> mostra todas as regras da gramática aplicadas, com todos os tokens. A <strong>árvore sintática abstrata (AST)</strong>, exibida aqui, é a versão enxuta: fica só a estrutura, sem parênteses, chaves e ponto e vírgula.</p>
+        <p>Em <code>10 + 5 * 2</code>, a multiplicação aparece <em>abaixo</em> da adição na árvore, porque tem precedência maior e é calculada primeiro. Em <code>20 - 5 - 3</code>, a primeira subtração fica abaixo da segunda: operadores iguais associam à esquerda.</p>
+        <p>O AnalisaC analisa o programa com duas técnicas, <strong>LL(1)</strong> (descendente) e <strong>SLR(1)</strong> (ascendente), e mostra a pilha de cada uma passo a passo. Se houver erro léxico, a análise sintática não é executada: corrija-o primeiro.</p>
+      </details>
     </section>
 
     <section class="painel painel-analise" id="analise-lexica" aria-labelledby="titulo-analise" hidden></section>
+
+    <section class="painel painel-analise" id="analise-sintatica" aria-labelledby="titulo-sintatica" hidden></section>
   </main>
 
   <footer class="rodape">
     <span>Servidor: <span id="selo-servidor" class="selo">consultando…</span></span>
-    <span>Etapa 3 — análise léxica. A análise sintática (LL(1) e SLR(1)) chega na etapa 4.</span>
+    <span>Etapa 4 — análises léxica e sintática (LL(1) e SLR(1)). A análise semântica chega na etapa 5.</span>
   </footer>
 
   <script type="module" src="js/main.js"></script>

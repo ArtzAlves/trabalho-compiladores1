@@ -231,7 +231,7 @@ describe("edição e envio do código", () => {
       "Linhas", "2", "Caracteres", "13", "Tokens", "3", "Comentários ignorados", "1", "Erros léxicos", "0",
     ]);
     assert.strictEqual(ui.resultado.querySelector(".erros-lexicos"), null);
-    assert.match(ui.resultado.textContent, /sintática.*etapa 4/);
+    assert.match(ui.resultado.textContent, /semântica.*etapa 5/); // etapa 4: o aviso passou a falar da etapa 5
   });
 
   test("Ctrl+Enter na área de código envia", async () => {
@@ -409,7 +409,9 @@ describe("validações e mensagens de erro", () => {
     await ui.clicarAnalisar();
     ui.digitar("int x;");
     await ui.clicarAnalisar();
-    assert.strictEqual(ui.resultado.querySelectorAll(".aviso").length, 1);
+    // Etapa 4: o resultado tem duas caixas, a da análise léxica e a da sintática
+    assert.strictEqual(ui.resultado.querySelectorAll(".aviso").length, 2);
+    assert.strictEqual(ui.resultado.querySelectorAll(".aviso-entrada").length, 0);
     assert.strictEqual(ui.resultado.dataset.tipo, "sucesso");
   });
 });

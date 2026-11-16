@@ -206,7 +206,7 @@ export function mostrarLexico({ documento, destino, dados, codigo, relogio = glo
   const nota = criar(
     "p",
     "nota",
-    "É isto que o analisador sintático vai receber na etapa 4: não o texto original, mas a sequência de tokens, sem espaços nem comentários. Nomes e constantes levam também o lexema.",
+    "É isto que o analisador sintático recebe: não o texto original, mas a sequência de tokens, sem espaços nem comentários. Nomes e constantes levam também o lexema.",
   );
   const fluxo = criar("p", "fluxo-tokens");
   for (const t of tokens) fluxo.append(criar("code", `tk ${categoria(t.tipo).classe}`, formatarToken(t)), " ");
