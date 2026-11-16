@@ -7,8 +7,24 @@ services:
       context: ./backend
     environment:
       PORT: "3000"
+      # Diferencial opcional: endereço do Ollama na rede interna e modelo usado
+      OLLAMA_BASE_URL: "http://ollama:11434"
+      OLLAMA_MODEL: "llama3.2"
+    depends_on:
+      # Só a ordem de início: o backend funciona mesmo que o Ollama não responda
+      - ollama
     restart: unless-stopped
     # Sem "ports": o backend é acessado só pelo frontend, na rede interna do Compose.
+
+  # Assistente de IA (opcional): executa o modelo Llama 3.2 para explicar os
+  # resultados do compilador. Só o backend fala com ele; a porta 11434 não é
+  # publicada. O modelo é baixado à parte, uma única vez:
+  #   docker compose exec ollama ollama pull llama3.2
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
 
   frontend:
     build:
@@ -19,3 +35,7 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  # Guarda o modelo baixado, para não precisar baixar de novo ao recriar o contêiner
+  ollama_data:

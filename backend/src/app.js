@@ -3,7 +3,8 @@
 // Etapa 2: recebimento e validação do código-fonte (POST /api/analisar).
 // Etapa 3: POST /api/analisar devolve os tokens e os erros léxicos.
 // Etapa 4: a resposta ganha o campo "sintatico" (AST e erros sintáticos);
-//          GET /api/gramatica devolve a gramática e as tabelas LL(1) e SLR(1).
+//          GET /api/gramatica devolve a gramática e as tabelas LL(1) e SLR(1);
+//          POST /api/ia/explicar (opcional) pede uma explicação ao Ollama.
 //
 // criarApp recebe as dependências por parâmetro para que os testes possam
 // trocar o processamento (por exemplo, para simular um erro inesperado).
@@ -12,6 +13,7 @@ const { version } = require("../package.json");
 const { validarRequisicao } = require("./validacao");
 const { processarCodigo } = require("./processamento");
 const { descreverGramatica } = require("./parser");
+const { explicar: explicarComIA, ErroDeIA } = require("./ia");
 
 // Limite do corpo HTTP. O limite em caracteres do código fica em validacao.js;
 // este é maior para comportar a codificação UTF-8 e as aspas escapadas do JSON.
@@ -27,7 +29,7 @@ function responderErro(res, status, erro) {
   res.status(status).json({ recebido: false, erro });
 }
 
-function criarApp({ processar = processarCodigo, registrarErro = console.error } = {}) {
+function criarApp({ processar = processarCodigo, registrarErro = console.error, explicar = explicarComIA } = {}) {
   const app = express();
   app.disable("x-powered-by");
 
@@ -64,6 +66,29 @@ function criarApp({ processar = processarCodigo, registrarErro = console.error }
     // Erros léxicos fazem parte do resultado da análise (sucesso: false), e não
     // de um pedido inválido: por isso a resposta continua sendo HTTP 200.
     res.json({ recebido: true, ...processar(validacao.codigo) });
+  });
+
+  // Diferencial opcional: explicação didática gerada por IA (Ollama + Llama 3.2).
+  // O backend monta o contexto com os resultados do próprio scanner e parser; o
+  // navegador nunca fala com o Ollama. Se a IA falhar, só esta rota é afetada.
+  app.post("/api/ia/explicar", express.json({ limit: LIMITE_CORPO }), async (req, res, next) => {
+    if (!req.is("application/json")) {
+      return responderErro(res, 415, {
+        tipo: "requisicao",
+        codigo: "TIPO_CONTEUDO_INVALIDO",
+        mensagem: "Envie o pedido no formato JSON, com o cabeçalho Content-Type: application/json.",
+      });
+    }
+    const validacao = validarRequisicao(req.body);
+    if (!validacao.valido) return responderErro(res, validacao.status, validacao.erro);
+    try {
+      res.json({ recebido: true, ...(await explicar(req.body)) });
+    } catch (erro) {
+      if (erro instanceof ErroDeIA) {
+        return responderErro(res, erro.status, { tipo: erro.status === 400 || erro.status === 422 ? "requisicao" : "ia", codigo: erro.codigo, mensagem: erro.message });
+      }
+      next(erro);
+    }
   });
 
   app.all("/api/analisar", (req, res) => {
