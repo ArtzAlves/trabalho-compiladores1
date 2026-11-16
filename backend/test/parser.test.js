@@ -389,12 +389,50 @@ describe("casos de borda e integração com o scanner", () => {
 
   test("os passos mostram a pilha, a entrada e a ação das duas técnicas", () => {
     const { passos } = sintaxe("int main() { return 0; }");
-    assert.deepStrictEqual(passos.ll1[0], { pilha: "Programa $", entrada: "int main ( ) { return …", acao: "Expande Programa → int main ( ) Bloco" });
+    assert.deepStrictEqual(passos.ll1[0], { pilha: "Programa $", entrada: "int main ( ) { return …", acao: "Expande Programa → int main ( ) Bloco", tipo: "expande", no: 0 });
     assert.strictEqual(passos.ll1.at(-1).acao, "Aceita: a entrada pertence à linguagem");
-    assert.deepStrictEqual(passos.slr1[0], { pilha: "0", entrada: "int main ( ) { return …", acao: passos.slr1[0].acao });
+    assert.deepStrictEqual(passos.slr1[0], { pilha: "0", entrada: "int main ( ) { return …", acao: passos.slr1[0].acao, tipo: "empilha", no: 0 });
     assert.match(passos.slr1[0].acao, /^Empilha 'int' e vai para o estado \d+$/);
     assert.ok(passos.slr1.some((p) => p.acao.startsWith("Reduz por Fator → inteiro")));
     assert.strictEqual(passos.slr1.at(-1).acao, "Aceita: a entrada pertence à linguagem");
+  });
+
+  test("árvore de derivação do passo a passo: cada nó sabe o passo em que surge", () => {
+    const codigo = emMain("    x = 1 + 2 * 3;");
+    const { passos } = sintaxe(codigo);
+    const { ll1, slr1 } = passos.derivacao;
+    const todos = (no, lista = []) => (lista.push(no), no.filhos.forEach((f) => todos(f, lista)), lista);
+    const lexemas = (raiz) => todos(raiz).filter((n) => n.lexema !== undefined).map((n) => n.lexema);
+    const esperado = analisarLexico(codigo).tokens.map((t) => t.lexema);
+    assert.deepStrictEqual(lexemas(ll1), esperado);
+    assert.deepStrictEqual(lexemas(slr1), esperado);
+
+    // LL(1), de cima para baixo: a raiz existe desde o início; cada nó surge quando o pai é expandido
+    assert.deepStrictEqual([ll1.simbolo, ll1.passo, ll1.expandido], ["Programa", -1, 0]);
+    for (const no of todos(ll1)) {
+      for (const filho of no.filhos) {
+        assert.strictEqual(filho.passo, no.expandido);
+        assert.strictEqual(passos.ll1[filho.passo].tipo, "expande");
+        assert.strictEqual(passos.ll1[filho.passo].no, no.id);
+      }
+      if (no.lexema !== undefined) assert.deepStrictEqual([passos.ll1[no.casado].tipo, passos.ll1[no.casado].no], ["casa", no.id]);
+    }
+    assert.ok(todos(ll1).some((n) => n.simbolo === "Termo'" && n.filhos.length === 0 && n.expandido >= 0), "há não terminais que derivam ε");
+
+    // SLR(1), de baixo para cima: as folhas surgem ao empilhar; o pai, na redução, depois dos filhos
+    assert.strictEqual(slr1.simbolo, "Programa");
+    for (const no of todos(slr1)) {
+      assert.strictEqual(passos.slr1[no.passo].no, no.id);
+      assert.strictEqual(passos.slr1[no.passo].tipo, no.lexema !== undefined ? "empilha" : "reduz");
+      for (const filho of no.filhos) assert.ok(filho.passo < no.passo);
+    }
+    assert.strictEqual(new Set(todos(ll1).map((n) => n.id)).size, todos(ll1).length);
+    assert.strictEqual(new Set(todos(slr1).map((n) => n.id)).size, todos(slr1).length);
+  });
+
+  test("com erro sintático ou programa grande, não há árvore de derivação", () => {
+    assert.strictEqual(sintaxe("int main() { x = ; }").passos.derivacao, null);
+    assert.strictEqual(processarCodigo(`int main() {\n${"x = x + 1;\n".repeat(120)}return 0;\n}`).sintatico.passos.derivacao, null);
   });
 
   test("as árvores de derivação das duas técnicas têm os tokens como folhas, na ordem", () => {

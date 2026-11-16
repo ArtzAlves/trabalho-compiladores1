@@ -92,7 +92,9 @@ function dicaPara({ topo, terminalEncontrado, encontrado, anterior, esperados })
 function analisarLL(tokens, { registrarPassos = true } = {}) {
   const g = GRAMATICA_LL;
   const entrada = prepararEntrada(tokens);
-  const raiz = { simbolo: g.inicial, filhos: [] };
+  // id e passo servem ao passo a passo: "passo" é o índice do passo que criou o nó
+  const raiz = { simbolo: g.inicial, filhos: [], id: 0, passo: -1 };
+  let proximoId = 1;
   const pilha = [{ simbolo: FIM, origem: g.inicial }, { simbolo: g.inicial, no: raiz, origem: g.inicial }];
   const erros = [];
   const passos = registrarPassos ? [] : null;
@@ -101,14 +103,17 @@ function analisarLL(tokens, { registrarPassos = true } = {}) {
   let casadosDesdeOErro = 2;
   let i = 0;
 
-  const passo = (acao) => {
-    if (passos) passos.push({ pilha: pilha.map((e) => e.simbolo).reverse().join(" "), entrada: resumoDaEntrada(tokens, i), acao });
+  // Registra um passo e devolve o seu índice. "no" é o nó da árvore de derivação afetado.
+  const passo = (acao, tipo, no) => {
+    if (!passos) return -1;
+    passos.push({ pilha: pilha.map((e) => e.simbolo).reverse().join(" "), entrada: resumoDaEntrada(tokens, i), acao, tipo, no: no ? no.id : null });
+    return passos.length - 1;
   };
 
   function registrarErro(topo, esperados) {
     const encontrado = entrada.token(i);
     const terminalEncontrado = entrada.terminal(i);
-    passo(`Erro: ${topo.simbolo} não aceita '${terminalEncontrado === FIM ? "fim do código" : encontrado.lexema}'`);
+    passo(`Erro: ${topo.simbolo} não aceita '${terminalEncontrado === FIM ? "fim do código" : encontrado.lexema}'`, "erro");
     // Depois de um erro, só volta a relatar quando dois tokens seguidos forem aceitos: evita erros em cascata
     if (casadosDesdeOErro < 2) return;
     casadosDesdeOErro = 0;
@@ -141,10 +146,10 @@ function analisarLL(tokens, { registrarPassos = true } = {}) {
     if (!g.ehNaoTerminal(topo.simbolo)) {
       if (topo.simbolo === a) {
         if (a === FIM) {
-          passo("Aceita: a entrada pertence à linguagem");
+          passo("Aceita: a entrada pertence à linguagem", "aceita");
           break;
         }
-        passo(`Casa '${tokens[i].lexema}' e avança na entrada`);
+        topo.no.casado = passo(`Casa '${tokens[i].lexema}' e avança na entrada`, "casa", topo.no);
         topo.no.token = tokens[i];
         pilha.pop();
         i += 1;
@@ -170,12 +175,13 @@ function analisarLL(tokens, { registrarPassos = true } = {}) {
 
     if (indice !== undefined) {
       const producao = g.producoes[indice];
-      passo(`Expande ${producao.texto}`);
+      const indiceDoPasso = passo(`Expande ${producao.texto}`, "expande", topo.no);
+      topo.no.expandido = indiceDoPasso;
       pilha.pop();
       if (producao.corpo.length === 0) {
         for (const t of LL.first[topo.simbolo]) if (t !== VAZIO) acumulados.add(t);
       }
-      topo.no.filhos = producao.corpo.map((simbolo) => ({ simbolo, filhos: [] }));
+      topo.no.filhos = producao.corpo.map((simbolo) => ({ simbolo, filhos: [], id: proximoId++, passo: indiceDoPasso }));
       for (let k = producao.corpo.length - 1; k >= 0; k--) {
         pilha.push({ simbolo: producao.corpo[k], no: topo.no.filhos[k], origem: topo.simbolo });
       }
@@ -209,10 +215,19 @@ function analisarSLR(tokens, { registrarPassos = true } = {}) {
   const passos = registrarPassos ? [] : null;
   let i = 0;
 
-  const passo = (acao) => {
-    if (!passos) return;
+  let proximoId = 0;
+  const passo = (acao, tipo) => {
+    if (!passos) return -1;
     const pilha = estados.map((e, k) => (k === 0 ? `${e}` : `${nos[k - 1].simbolo} ${e}`)).join(" ");
-    passos.push({ pilha, entrada: resumoDaEntrada(tokens, i), acao });
+    passos.push({ pilha, entrada: resumoDaEntrada(tokens, i), acao, tipo, no: null });
+    return passos.length - 1;
+  };
+  // O nó criado por um passo recebe o índice desse passo
+  const criar = (no, indiceDoPasso) => {
+    no.id = proximoId++;
+    no.passo = indiceDoPasso;
+    if (passos && indiceDoPasso >= 0) passos[indiceDoPasso].no = no.id;
+    return no;
   };
 
   for (;;) {
@@ -221,17 +236,17 @@ function analisarSLR(tokens, { registrarPassos = true } = {}) {
     const acao = SLR.acao[estado][a];
     if (!acao) {
       const encontrado = entrada.token(i);
-      passo(`Erro: o estado ${estado} não tem ação para '${a === FIM ? "fim do código" : encontrado.lexema}'`);
+      passo(`Erro: o estado ${estado} não tem ação para '${a === FIM ? "fim do código" : encontrado.lexema}'`, "erro");
       const erro = { linha: encontrado.linha, coluna: encontrado.coluna, encontrado: a === FIM ? "fim do código" : encontrado.lexema, esperado: nomesEsperados(Object.keys(SLR.acao[estado])) };
       return { sucesso: false, erro, arvore: null, passos };
     }
     if (acao.tipo === "aceita") {
-      passo("Aceita: a entrada pertence à linguagem");
+      passo("Aceita: a entrada pertence à linguagem", "aceita");
       return { sucesso: true, erro: null, arvore: nos[0], passos };
     }
     if (acao.tipo === "empilha") {
-      passo(`Empilha '${tokens[i].lexema}' e vai para o estado ${acao.valor}`);
-      nos.push({ simbolo: a, token: tokens[i] });
+      const indiceDoPasso = passo(`Empilha '${tokens[i].lexema}' e vai para o estado ${acao.valor}`, "empilha");
+      nos.push(criar({ simbolo: a, token: tokens[i] }, indiceDoPasso));
       estados.push(acao.valor);
       i += 1;
       continue;
@@ -239,10 +254,10 @@ function analisarSLR(tokens, { registrarPassos = true } = {}) {
     const producao = SLR.producoes[acao.valor];
     const tamanho = producao.corpo.length;
     const destino = SLR.irPara[estados[estados.length - 1 - tamanho]][producao.cabeca];
-    passo(`Reduz por ${producao.cabeca} → ${tamanho ? producao.corpo.join(" ") : VAZIO} e desvia para o estado ${destino}`);
+    const indiceDoPasso = passo(`Reduz por ${producao.cabeca} → ${tamanho ? producao.corpo.join(" ") : VAZIO} e desvia para o estado ${destino}`, "reduz");
     const filhos = tamanho ? nos.splice(-tamanho) : [];
     estados.length -= tamanho;
-    nos.push({ simbolo: producao.cabeca, filhos });
+    nos.push(criar({ simbolo: producao.cabeca, filhos }, indiceDoPasso));
     estados.push(destino);
   }
 }
@@ -250,6 +265,18 @@ function analisarSLR(tokens, { registrarPassos = true } = {}) {
 // ---------------------------------------------------------------------------
 // Resultado da etapa sintática, como vai na resposta de POST /api/analisar
 // ---------------------------------------------------------------------------
+// Árvore de derivação (concreta) em formato serializável, para o passo a passo.
+// "passo" é o índice do passo em que o nó passa a existir; "casado", na LL(1),
+// o passo em que o terminal foi casado com o token; "expandido", o passo em que
+// o não terminal recebeu os filhos (um não terminal sem filhos derivou ε).
+function serializarDerivacao(no) {
+  const saida = { id: no.id, simbolo: no.simbolo, passo: no.passo, filhos: (no.filhos || []).map(serializarDerivacao) };
+  if (no.token) saida.lexema = no.token.lexema;
+  if (no.casado !== undefined) saida.casado = no.casado;
+  if (no.expandido !== undefined) saida.expandido = no.expandido;
+  return saida;
+}
+
 function analisarSintaxe(tokens) {
   const registrarPassos = tokens.length <= MAX_TOKENS_PASSOS;
   const ll = analisarLL(tokens, { registrarPassos });
@@ -271,8 +298,14 @@ function analisarSintaxe(tokens) {
       mesmaAst: ll.sucesso && slr.sucesso ? JSON.stringify(ast) === JSON.stringify(astSlr) : null,
     },
     passos: registrarPassos
-      ? { ll1: ll.passos, slr1: slr.passos, motivo: null }
-      : { ll1: null, slr1: null, motivo: `O passo a passo é exibido para programas de até ${MAX_TOKENS_PASSOS} tokens; este tem ${tokens.length}.` },
+      ? {
+          ll1: ll.passos,
+          slr1: slr.passos,
+          motivo: null,
+          // A árvore de derivação só acompanha o passo a passo de programas aceitos
+          derivacao: ll.sucesso && slr.sucesso ? { ll1: serializarDerivacao(ll.arvore), slr1: serializarDerivacao(slr.arvore) } : null,
+        }
+      : { ll1: null, slr1: null, derivacao: null, motivo: `O passo a passo é exibido para programas de até ${MAX_TOKENS_PASSOS} tokens; este tem ${tokens.length}.` },
   };
 }
 
