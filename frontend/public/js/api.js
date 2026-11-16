@@ -83,3 +83,35 @@ export async function buscarGramatica({ url = "/api/gramatica", fetch: buscar = 
     return null;
   }
 }
+
+// Explicação gerada por IA (diferencial opcional). Nunca lança exceção: devolve
+// { ok: true, explicacao, modelo } ou { ok: false, mensagem }.
+export const MENSAGEM_IA_INDISPONIVEL =
+  "O assistente de IA não está disponível no momento. As análises léxica e sintática continuam funcionando normalmente.";
+
+export async function explicarComIA(pedido, { url = "/api/ia/explicar", fetch: buscar = globalThis.fetch, tempoLimiteMs = 170000 } = {}) {
+  const controle = new AbortController();
+  const cronometro = setTimeout(() => controle.abort(), tempoLimiteMs);
+  try {
+    const resposta = await buscar(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(pedido),
+      signal: controle.signal,
+    });
+    let corpo = null;
+    try {
+      corpo = await resposta.json();
+    } catch {
+      corpo = null;
+    }
+    if (resposta.ok && typeof corpo?.explicacao === "string" && corpo.explicacao.trim()) {
+      return { ok: true, explicacao: corpo.explicacao, modelo: corpo.modelo ?? "modelo não informado", pergunta: corpo.pergunta };
+    }
+    return { ok: false, mensagem: typeof corpo?.erro?.mensagem === "string" ? corpo.erro.mensagem : MENSAGEM_IA_INDISPONIVEL };
+  } catch {
+    return { ok: false, mensagem: MENSAGEM_IA_INDISPONIVEL };
+  } finally {
+    clearTimeout(cronometro);
+  }
+}

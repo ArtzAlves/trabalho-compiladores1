@@ -3,6 +3,7 @@
 // demanda, a gramática com as tabelas de análise.
 //
 // Tudo o que vem do servidor é inserido com textContent, nunca como HTML.
+import { criarQuadroDeIA } from "./ia.js";
 
 const ROTULO_DO_TIPO = {
   Programa: "Programa",
@@ -55,7 +56,7 @@ export function arvoreEmTexto(no, prefixo = "", ultimo = true, raiz = true) {
   return [linha, ...no.filhos.map((f, k) => arvoreEmTexto(f, proximo, k === no.filhos.length - 1, false))].join("\n");
 }
 
-export function mostrarSintatico({ documento, destino, dados, codigo, buscarGramatica }) {
+export function mostrarSintatico({ documento, destino, dados, codigo, buscarGramatica, explicar }) {
   const sintatico = dados.sintatico;
   if (!sintatico) {
     destino.hidden = true;
@@ -74,6 +75,9 @@ export function mostrarSintatico({ documento, destino, dados, codigo, buscarGram
     b.type = "button";
     return b;
   }
+
+  // Quadro "explicar com IA" (diferencial opcional): ver ia.js
+  const quadroDeIA = (textoDoBotao, pedido) => criarQuadroDeIA({ documento, explicar, codigo, textoDoBotao, pedido });
 
   destino.replaceChildren();
   destino.hidden = false;
@@ -171,6 +175,7 @@ export function mostrarSintatico({ documento, destino, dados, codigo, buscarGram
         pre.focus();
       });
       item.append(ver);
+      if (explicar) item.append(quadroDeIA("Entender erro com IA", () => ({ tipo: "erro", indice: sintatico.erros.indexOf(erro) })));
       lista.append(item);
     }
     secaoErros.append(lista);
@@ -278,6 +283,10 @@ export function mostrarSintatico({ documento, destino, dados, codigo, buscarGram
       regra.append(criar("code", null, no.regra));
       quadro.append(criar("dt", null, "Regra da gramática"), regra);
       detalhe.append(quadro);
+      if (explicar) {
+        const { tipo, linha, coluna, linhaFim, colunaFim } = no;
+        detalhe.append(quadroDeIA("Explicar com IA", () => ({ tipo: "no", no: { tipo, linha, coluna, linhaFim, colunaFim } })));
+      }
     }
 
     const arvore = criar("ul", "arvore-ast");
@@ -385,6 +394,36 @@ export function mostrarSintatico({ documento, destino, dados, codigo, buscarGram
     secaoPassos.append(barra, explicacao, quadro);
   }
   destino.append(secaoPassos);
+
+  // ------------------------------------------- professor virtual (IA, opcional)
+  if (explicar) {
+    const secaoIA = criar("section", "sintatico-ia");
+    secaoIA.append(criar("h3", null, "Professor virtual (IA)"));
+    secaoIA.append(criar("p", "descricao", "Faça uma pergunta sobre compiladores ou sobre o código analisado. A resposta é gerada por um modelo de linguagem (Llama 3.2, executado localmente pelo Ollama) e serve de apoio: quem analisa o código é o AnalisaC."));
+    const rotuloPergunta = criar("label", null, "Sua pergunta");
+    const campoPergunta = criar("input");
+    campoPergunta.type = "text";
+    campoPergunta.id = "pergunta-ia";
+    campoPergunta.maxLength = 500;
+    campoPergunta.placeholder = "Ex.: Qual é a diferença entre árvore de derivação e AST?";
+    rotuloPergunta.htmlFor = campoPergunta.id;
+    const quadro = quadroDeIA("Perguntar", () => {
+      const pergunta = campoPergunta.value.trim();
+      if (!pergunta) {
+        campoPergunta.focus();
+        return null;
+      }
+      return { tipo: "pergunta", pergunta };
+    });
+    campoPergunta.addEventListener("keydown", (evento) => {
+      if (evento.key === "Enter") {
+        evento.preventDefault();
+        quadro.querySelector("button").click();
+      }
+    });
+    secaoIA.append(rotuloPergunta, campoPergunta, quadro);
+    destino.append(secaoIA);
+  }
 
   // -------------------------------------------- gramática e tabelas (sob demanda)
   if (buscarGramatica) {

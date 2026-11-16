@@ -492,3 +492,12 @@ tr.passo-erro td { background: var(--vinho-claro); }
 
 /* Um elemento com o atributo hidden nunca aparece, mesmo que outra regra defina display */
 #analise-sintatica [hidden] { display: none !important; }
+
+/* Explicações geradas por IA (diferencial opcional) */
+.quadro-ia { margin-top: 10px; }
+.botao-ia { min-height: 40px; }
+.saida-ia { margin-top: 8px; }
+.ia-carregando { color: var(--cinza); font-style: italic; }
+.ia-selo { margin: 0 0 6px; font-size: 0.82rem; color: var(--ambar); border-left: 3px solid var(--ambar); padding-left: 8px; }
+.ia-texto { margin: 0; white-space: pre-wrap; line-height: 1.5; background: #fff; border: 1px solid var(--linha); border-radius: 6px; padding: 10px; overflow-wrap: anywhere; }
+.sintatico-ia input[type="text"] { display: block; width: 100%; min-height: 40px; margin-top: 4px; padding: 6px 10px; font: inherit; border: 1px solid var(--linha); border-radius: 6px; }

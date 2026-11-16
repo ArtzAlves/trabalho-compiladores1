@@ -3,7 +3,7 @@
 // possam usar um DOM simulado (jsdom) e um backend falso.
 import { EXEMPLOS } from "./exemplos.js";
 import { validarCodigo, contarTexto } from "./validacao.js";
-import { enviarCodigo, verificarServidor, buscarGramatica, MENSAGEM_INESPERADA } from "./api.js";
+import { enviarCodigo, verificarServidor, buscarGramatica, explicarComIA, MENSAGEM_INESPERADA } from "./api.js";
 import { mostrarLexico } from "./lexico.js";
 import { mostrarSintatico } from "./sintatico.js";
 
@@ -24,6 +24,7 @@ export function iniciar({
   enviar = enviarCodigo,
   verificar = verificarServidor,
   gramatica = buscarGramatica,
+  explicar = explicarComIA,
   exemplos = EXEMPLOS,
   exemploInicial = exemplos[0]?.id,
   relogio = globalThis,
@@ -162,12 +163,12 @@ export function iniciar({
     analise?.encerrar();
     analise = null;
     if (resposta.tipo === "sucesso" && resposta.resultado && secaoAnalise) {
-      analise = mostrarLexico({ documento, destino: secaoAnalise, dados: resposta.resultado, codigo, relogio });
+      analise = mostrarLexico({ documento, destino: secaoAnalise, dados: resposta.resultado, codigo, relogio, explicar });
     }
     sintatica = null;
     if (!secaoSintatica) return;
     if (resposta.tipo === "sucesso" && resposta.resultado?.sintatico) {
-      sintatica = mostrarSintatico({ documento, destino: secaoSintatica, dados: resposta.resultado, codigo, buscarGramatica: gramatica });
+      sintatica = mostrarSintatico({ documento, destino: secaoSintatica, dados: resposta.resultado, codigo, buscarGramatica: gramatica, explicar });
     } else {
       secaoSintatica.hidden = true;
       secaoSintatica.replaceChildren();

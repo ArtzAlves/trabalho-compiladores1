@@ -2,6 +2,7 @@
 // do scanner, tabela de tokens, contagem por categoria e sequência de tokens.
 // Recebe o documento e o relógio por parâmetro, para os testes usarem jsdom e
 // um relógio falso. Tudo o que vem do servidor entra na página como texto.
+import { criarQuadroDeIA } from "./ia.js";
 import {
   CATEGORIAS,
   CATEGORIAS_DE_TOKEN,
@@ -15,7 +16,7 @@ import {
 
 export const VELOCIDADES = { lenta: 1600, normal: 900, rapida: 400 };
 
-export function mostrarLexico({ documento, destino, dados, codigo, relogio = globalThis }) {
+export function mostrarLexico({ documento, destino, dados, codigo, relogio = globalThis, explicar }) {
   const criar = (tag, classe, texto) => {
     const elemento = documento.createElement(tag);
     if (classe) elemento.className = classe;
@@ -260,6 +261,12 @@ export function mostrarLexico({ documento, destino, dados, codigo, relogio = glo
     }
     explicacao.append(topo, leitura);
     for (const paragrafo of texto.paragrafos) explicacao.append(criar("p", null, paragrafo));
+    // Diferencial opcional: pedir à IA uma explicação do token deste passo
+    if (explicar && passo.origem === "token") {
+      explicacao.append(
+        criarQuadroDeIA({ documento, explicar, codigo, textoDoBotao: "Explicar token com IA", pedido: () => ({ tipo: "token", indice: passo.indice }) }),
+      );
+    }
   }
 
   function atualizar() {
