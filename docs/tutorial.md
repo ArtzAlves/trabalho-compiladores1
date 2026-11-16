@@ -96,10 +96,12 @@ O segundo erro é apontado na linha 6, no `}`, mas a dica fala da linha 5. É as
 
 ## 8. Duas técnicas, a mesma árvore
 
-Em **Passo a passo do analisador sintático**, a tabela mostra a pilha, a entrada que falta ler e a ação de cada passo.
+Em **Passo a passo do analisador sintático**, clique em **⏮ Início** e depois em **Próximo ▶** (ou clique no quadro e use a seta <kbd>→</kbd>). A cada passo você vê a ação, a pilha, a entrada que falta ler e a **árvore de derivação em construção**. **▶ Reproduzir** avança sozinho.
 
-- Em **LL(1) — descendente**, o analisador começa pelo símbolo inicial (`Programa`) e vai *expandindo* não terminais até chegar aos tokens.
-- Troque para **SLR(1) — ascendente**: agora ele *empilha* tokens e, quando reconhece o lado direito de uma regra, *reduz* para o não terminal. O programa só é aceito quando sobra o símbolo inicial.
+- Em **LL(1) — descendente**, o analisador começa pelo símbolo inicial (`Programa`) e vai *expandindo* não terminais até chegar aos tokens. A árvore cresce da raiz para as folhas: os nós marcados *a expandir* e *aguardando o token* são os que ainda estão na pilha.
+- Troque para **SLR(1) — ascendente**: agora ele *empilha* tokens e, quando reconhece o lado direito de uma regra, *reduz* para o não terminal. A árvore cresce das folhas para a raiz: os pedaços já reconhecidos ficam soltos até uma redução juntá-los sob um pai. O programa só é aceito quando sobra o símbolo inicial.
+
+**Observe:** a árvore de derivação é bem maior que a AST. Ela tem `;`, `(`, `{` e não terminais como `Termo'` e `Itens`, que a AST descarta.
 
 As duas técnicas leem os mesmos tokens e chegam à mesma AST. Para ver de onde vêm as decisões, abra **Gramática do MiniC, FIRST, FOLLOW e tabelas de análise**.
 

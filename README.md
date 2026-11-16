@@ -253,10 +253,15 @@ O painel **Resultado** passa a ter duas caixas: a da análise léxica e a da sin
 | **Exportar AST (JSON)** | Mostra o JSON da árvore, igual ao devolvido pela API, já selecionado para copiar. |
 | **Ver a árvore como texto** | A mesma árvore em texto indentado, útil para copiar e para leitores de tela. |
 | **Erros sintáticos** | Lista numerada. Cada erro traz a mensagem, o que foi **encontrado**, o que era **esperado**, a **regra da gramática** que estava sendo analisada, uma **dica** e o botão **Ver no código**. Com erro, a AST não é exibida. |
-| **Passo a passo do analisador sintático** | Tabela com a pilha, a entrada restante e a ação de cada passo. O seletor **Técnica** alterna entre LL(1) (expande e casa) e SLR(1) (empilha e reduz). O passo em que ocorre um erro fica marcado. |
+| **Passo a passo do analisador sintático** | O seletor **Técnica** alterna entre LL(1) (expande e casa) e SLR(1) (empilha e reduz). Os botões **⏮ Início**, **◀ Anterior**, **Próximo ▶**, **Fim ⏭** e **▶ Reproduzir** (com velocidade) percorrem a análise; com o foco no quadro, valem também <kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd>. A cada passo aparecem a ação, a pilha e a entrada restante. Clicar numa linha da tabela **Todos os passos** leva àquele passo; o passo de um erro fica marcado. |
+| **Árvore de derivação em construção** | Dentro do passo a passo: a árvore **concreta**, com todos os não terminais e todos os tokens, desenhada até o passo atual. Na LL(1) ela cresce da raiz para as folhas (os nós ainda não resolvidos aparecem como *a expandir* ou *aguardando o token*); na SLR(1), das folhas para a raiz (os pedaços ainda não reduzidos ficam soltos, lado a lado). O que surgiu no passo atual vem marcado com *← neste passo*. É diferente da AST, mostrada mais acima. Só aparece para programas sem erro sintático. |
 | **Gramática do MiniC, FIRST, FOLLOW e tabelas de análise** | Ao abrir, carrega do backend a EBNF, os conjuntos, a tabela LL(1) e a tabela SLR(1). |
 
 ![Erros sintáticos: dois erros com encontrado, esperado, regra da gramática e dica](docs/sintatico-erros.png)
+
+![Passo a passo LL(1) no passo 24: a árvore de derivação cresce da raiz para as folhas](docs/sintatico-passos-ll1.png)
+
+![Passo a passo SLR(1) no passo 22: os pedaços já reconhecidos ficam soltos até serem reduzidos](docs/sintatico-passos-slr1.png)
 
 ### Outros comportamentos (mantidos da etapa 2)
 
@@ -376,7 +381,7 @@ Por que não um gerador (ANTLR, Bison) nem um descendente recursivo: o objetivo 
 
 ### 10.4 AST
 
-Todo nó tem os campos `tipo`, `linha`, `coluna`, `linhaFim`, `colunaFim`, `regra`, `atributos` e `filhos`. Os tipos são `Programa`, `Bloco`, `Declaracao`, `Atribuicao`, `Se`, `Enquanto`, `Retorno`, `OperacaoBinaria`, `Identificador` e `Literal`. A árvore exibida é a **AST**, e não a árvore de derivação: delimitadores e não terminais auxiliares não viram nós. A derivação aparece no passo a passo.
+Todo nó tem os campos `tipo`, `linha`, `coluna`, `linhaFim`, `colunaFim`, `regra`, `atributos` e `filhos`. Os tipos são `Programa`, `Bloco`, `Declaracao`, `Atribuicao`, `Se`, `Enquanto`, `Retorno`, `OperacaoBinaria`, `Identificador` e `Literal`. A árvore principal é a **AST**: delimitadores e não terminais auxiliares não viram nós. A **árvore de derivação** (concreta) é mostrada à parte, no passo a passo, identificada como tal e construída passo a passo.
 
 ### 10.5 Erros sintáticos
 
@@ -491,7 +496,8 @@ Para `int main() { int resultado = 10 + 5 * 2; return 0; }` (trechos omitidos co
   "passos": {
     "ll1": [ { "pilha": "Programa $", "entrada": "int main ( ) { int …", "acao": "Expande Programa → int main ( ) Bloco" }, "..." ],
     "slr1": [ { "pilha": "0", "entrada": "int main ( ) { int …", "acao": "Empilha 'int' e vai para o estado 2" }, "..." ],
-    "motivo": null
+    "motivo": null,
+    "derivacao": { "ll1": { "id": 0, "simbolo": "Programa", "passo": -1, "expandido": 0, "filhos": [ "..." ] }, "slr1": { "...": "..." } }
   }
 }
 ```
@@ -505,7 +511,7 @@ Para `int main() { int resultado = 10 + 5 * 2; return 0; }` (trechos omitidos co
 | `erros` | Erros sintáticos (no máximo 20), separados dos léxicos. `errosOmitidos` conta os que passaram do limite. |
 | `ast` | A árvore, ou `null` se o parser não rodou ou encontrou erros. |
 | `slr1` | Resultado da segunda técnica: `sucesso`, o primeiro `erro` (ou `null`) e `mesmaAst` (`true` quando as duas técnicas chegam à mesma árvore; `null` se alguma rejeitou). `null` se o parser não rodou. |
-| `passos` | Passo a passo das duas técnicas (`pilha`, `entrada`, `acao`). Para programas com mais de 400 tokens, `ll1` e `slr1` vêm `null` e `motivo` explica. |
+| `passos` | Passo a passo das duas técnicas: em `ll1` e `slr1`, cada passo tem `pilha`, `entrada`, `acao`, `tipo` (`expande`, `casa`, `empilha`, `reduz`, `aceita` ou `erro`) e `no` (o nó da árvore de derivação afetado). `derivacao` traz a árvore de derivação de cada técnica, em que cada nó tem `id`, `simbolo`, `passo` (o passo em que o nó surge), `filhos` e, nas folhas, `lexema`; vem `null` se houver erro sintático. Para programas com mais de 400 tokens, `ll1`, `slr1` e `derivacao` vêm `null`, e `motivo` explica. |
 
 Erro sintático (`{"codigo": "int main() {\n    int x = 1\n}"}`), também **HTTP 200**, com `"sucesso": true` (não há erro léxico) e:
 
@@ -606,10 +612,10 @@ Cada funcionalidade foi entregue com seus testes, e as suítes das etapas 1 a 3 
 | Suíte | Ferramenta | O que verifica | Testes |
 | --- | --- | --- | --- |
 | `backend/test/scanner.test.js` | `node --test` | **Scanner (unitário):** cada palavra reservada e cada palavra de C fora do MiniC, identificadores válidos e inválidos, literais inteiros, reais e de caractere (e os malformados), cada operador (inclusive compostos e o maior lexema possível), cada delimitador, cada símbolo de C fora do MiniC, comentários de linha e de bloco, espaços, linha e coluna (CRLF, tabulação, acentos, emoji), erros com localização, acúmulo de erros, limite de 100 e casos de borda | 144 |
-| `backend/test/parser.test.js` | `node --test` | **Parser (unitário, etapa 4):** ausência de conflitos nas tabelas LL(1) e SLR(1), FIRST e FOLLOW conferidos com o cálculo à mão, AST de referência para cada construção, precedência e associatividade, posições dos nós, cada tipo de erro sintático com posição, esperado, encontrado e dica, recuperação sem cascata, limite de erros, 300 entradas aleatórias em que as duas técnicas precisam concordar, casos de borda e integração com o scanner | 47 |
+| `backend/test/parser.test.js` | `node --test` | **Parser (unitário, etapa 4):** ausência de conflitos nas tabelas LL(1) e SLR(1), FIRST e FOLLOW conferidos com o cálculo à mão, AST de referência para cada construção, precedência e associatividade, posições dos nós, cada tipo de erro sintático com posição, esperado, encontrado e dica, recuperação sem cascata, limite de erros, 300 entradas aleatórias em que as duas técnicas precisam concordar, casos de borda e integração com o scanner | 49 |
 | demais arquivos de `backend/test/` | `node --test` | Processamento e resumo (unitário), **contrato de `POST /api/analisar`** com tokens e erros léxicos, códigos HTTP, erro interno sem vazamento de detalhes, rotas da etapa 1 e, na etapa 4, o campo `sintatico` (AST, erros, erro léxico), `GET /api/gramatica` e o assistente de IA com um Ollama simulado (`ia.test.js`, 17 testes) | 74 |
-| `frontend/test/` | `node --test` + jsdom | Validação, comunicação (novo contrato, respostas fora dele), exemplos, lógica do passo a passo, **seção de análise léxica** (tabela, cores, contagem, sequência, controles, teclado, reprodução automática com relógio falso), interface (erros léxicos, *Ver no código*, regressão da etapa 2) e **integração com o backend real**, incluindo a conferência de que cada posição devolvida pelo backend destaca exatamente o lexema na interface. **Etapa 4** (`sintatico.test.js`, 29 testes): árvore exibida, expandir e recolher, seleção de nó com destaque do trecho, filtro, exportação, erros sintáticos, distinção entre erro léxico e sintático, passo a passo das duas técnicas, tabelas e consistência entre a árvore e a tabela de tokens; e o assistente de IA (`ia.test.js`, 11 testes) | 192 |
-| `e2e/testes/` | Playwright + Chromium | No navegador, através do nginx e do backend no Docker: cada exemplo, tabela do exemplo do enunciado, erros com dica, *Ver no código*, passo a passo por botões, teclado, clique e reprodução automática, programa grande, celular em 375 px com toque, e todo o fluxo da etapa 2. **Etapa 4** (`sintatico.spec.js`, 12 testes): fluxo completo até a AST, precedência e associatividade na árvore, seleção de nó, uso só pelo teclado, erros sintáticos, erro léxico sem parser, cada exemplo válido, passo a passo e tabelas, programa de quase 20 000 caracteres e celular com toque | 45 |
+| `frontend/test/` | `node --test` + jsdom | Validação, comunicação (novo contrato, respostas fora dele), exemplos, lógica do passo a passo, **seção de análise léxica** (tabela, cores, contagem, sequência, controles, teclado, reprodução automática com relógio falso), interface (erros léxicos, *Ver no código*, regressão da etapa 2) e **integração com o backend real**, incluindo a conferência de que cada posição devolvida pelo backend destaca exatamente o lexema na interface. **Etapa 4** (`sintatico.test.js`, 39 testes): árvore exibida, expandir e recolher, seleção de nó com destaque do trecho, filtro, exportação, erros sintáticos, distinção entre erro léxico e sintático, passo a passo das duas técnicas, tabelas e consistência entre a árvore e a tabela de tokens; controles, teclado, reprodução automática e construção da árvore de derivação nas duas técnicas; e o assistente de IA (`ia.test.js`, 11 testes) | 202 |
+| `e2e/testes/` | Playwright + Chromium | No navegador, através do nginx e do backend no Docker: cada exemplo, tabela do exemplo do enunciado, erros com dica, *Ver no código*, passo a passo por botões, teclado, clique e reprodução automática, programa grande, celular em 375 px com toque, e todo o fluxo da etapa 2. **Etapa 4** (`sintatico.spec.js`, 14 testes): fluxo completo até a AST, precedência e associatividade na árvore, seleção de nó, uso só pelo teclado, erros sintáticos, erro léxico sem parser, cada exemplo válido, passo a passo e tabelas, controles do passo a passo com a árvore de derivação, reprodução automática, programa de quase 20 000 caracteres e celular com toque | 47 |
 | `e2e/testes/backend-parado.spec.js` | Playwright + Chromium | Falha de comunicação **real**, com o contêiner do backend parado | 1 |
 | `scripts/validar.sh` | curl | Implantação: build limpo, saúde dos serviços, página, API, análise léxica e análise sintática através do nginx | 18 verificações |
 
@@ -637,7 +643,7 @@ Para gerar de novo os prints da interface: `cd e2e && npm run capturar`, com a a
 
 ### Resultados
 
-Última execução completa, em 16/11/2026: **503 testes aprovados e 0 reprovados** (265 no backend, 192 no frontend, 45 de ponta a ponta e 1 com o backend parado), além da instalação limpa validada (18 verificações). Desses, 381 são os testes das etapas 1 a 3, dos quais quatro tiveram o valor esperado atualizado por mudanças documentadas da etapa 4 (o campo novo `sintatico`, o texto de `proximaEtapa` e a segunda caixa no painel de resultado). Fora dessa conta, e executados à parte, estão os 4 testes de navegador do assistente de IA (3 com o modelo real e 1 com o Ollama parado), todos aprovados; ver a [seção 17.6](#176-testes-da-integração). O histórico, com as falhas encontradas e suas correções, está em [`docs/testes.md`](docs/testes.md).
+Última execução completa, em 16/11/2026: **517 testes aprovados e 0 reprovados** (267 no backend, 202 no frontend, 47 de ponta a ponta e 1 com o backend parado), além da instalação limpa validada (18 verificações). Desses, 381 são os testes das etapas 1 a 3, dos quais quatro tiveram o valor esperado atualizado por mudanças documentadas da etapa 4 (o campo novo `sintatico`, o texto de `proximaEtapa` e a segunda caixa no painel de resultado). Fora dessa conta, e executados à parte, estão os 4 testes de navegador do assistente de IA (3 com o modelo real e 1 com o Ollama parado), todos aprovados; ver a [seção 17.6](#176-testes-da-integração). O histórico, com as falhas encontradas e suas correções, está em [`docs/testes.md`](docs/testes.md).
 
 ## 14. Validação de instalação limpa
 
@@ -678,8 +684,9 @@ Passo a passo equivalente, feito à mão:
 - O parser SLR(1) não se recupera de erros: relata só o primeiro. A lista de erros da resposta é a do LL(1).
 - A recuperação em modo pânico pode deixar de relatar um segundo erro que esteja no trecho descartado ou logo depois do primeiro.
 - No máximo 20 erros sintáticos são listados.
-- O passo a passo sintático só é enviado para programas de até 400 tokens e é uma tabela completa, sem os controles de avançar e voltar do passo a passo do scanner.
-- A interface mostra a AST, não a árvore de derivação (a derivação aparece nos passos).
+- O passo a passo sintático só é enviado para programas de até 400 tokens.
+- A árvore de derivação só é mostrada para programas sem erro sintático; com erro, o passo a passo mostra a pilha e as ações até onde a análise chegou.
+- A árvore de derivação é desenhada como árvore indentada (texto), não como diagrama de caixas e linhas.
 
 ### Limitações do scanner
 

@@ -132,8 +132,8 @@ O fluxograma completo está em [`fluxograma.svg`](fluxograma.svg).
 São três representações do mesmo programa:
 
 - **Sequência de tokens:** lista plana produzida pelo scanner.
-- **Árvore de derivação (concreta):** registra cada regra da gramática aplicada e contém todos os tokens, inclusive `;`, `(` e `{`, além de não terminais auxiliares como `Aritmetica'`. É o que os analisadores LL(1) e SLR(1) constroem internamente; o passo a passo da interface mostra a sua construção.
-- **AST:** versão enxuta, construída a partir da árvore de derivação por `backend/src/ast.js`. Fica só a estrutura. **É a árvore que a interface exibe, identificada como AST.**
+- **Árvore de derivação (concreta):** registra cada regra da gramática aplicada e contém todos os tokens, inclusive `;`, `(` e `{`, além de não terminais auxiliares como `Aritmetica'`. É o que os analisadores LL(1) e SLR(1) constroem. A interface a exibe no **passo a passo**, com o título *Árvore de derivação em construção*, desenhada até o passo atual: de cima para baixo na LL(1) e de baixo para cima na SLR(1).
+- **AST:** versão enxuta, construída a partir da árvore de derivação por `backend/src/ast.js`. Fica só a estrutura. É a árvore principal da interface, identificada como AST. As duas aparecem na mesma tela, e o texto da interface explica a diferença.
 
 Para `int x = 5 + 3;`: os tokens são `int`, `x`, `=`, `5`, `+`, `3`, `;`; a AST é `Declaracao(int x) → OperacaoBinaria(+) → Literal(5), Literal(3)`.
 
@@ -248,5 +248,4 @@ A análise para quando o erro é no fim do código. **Quando há erro, a AST nã
 - O parser SLR(1) não se recupera de erros: relata só o primeiro, e a lista de erros da resposta é a do LL(1).
 - A recuperação em modo pânico pode deixar de relatar um segundo erro que esteja no trecho descartado ou logo depois do primeiro.
 - O passo a passo só é enviado para programas de até 400 tokens; acima disso, a interface mostra a AST e avisa.
-- O passo a passo sintático é uma tabela completa, sem os controles de avançar e voltar que o passo a passo do scanner tem.
-- A interface não desenha a árvore de derivação, só a AST (a derivação aparece nos passos).
+- A árvore de derivação só é mostrada para programas sem erro sintático, e é desenhada como árvore indentada, não como diagrama.

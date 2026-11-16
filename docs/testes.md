@@ -29,6 +29,18 @@ Este arquivo registra as execuções relevantes dos testes automatizados durante
 | Instalação limpa | `scripts/validar.sh`, `scripts/validar.ps1` | curl / PowerShell | Implantação e ambiente | `sh scripts/validar.sh` |
 | Tudo em sequência | `scripts/testar.sh` | — | Regressão completa | `sh scripts/testar.sh` |
 
+## Execuções — etapa 4, recursos opcionais da interface: controles do passo a passo e árvore de derivação (16/11/2026)
+
+O passo a passo sintático, que era uma tabela com todos os passos, ganhou controles (início, anterior, próximo, fim, reprodução automática, teclado e clique na linha) e a **árvore de derivação desenhada até o passo atual**, para as duas técnicas. O backend passou a devolver a árvore de derivação e, em cada passo, o tipo da ação e o nó afetado.
+
+- **Backend:** `cd backend && npm test` → 267 aprovados (2 novos: cada nó da árvore de derivação surge no passo certo, nas duas técnicas; sem árvore quando há erro ou o programa é grande). Um teste existente comparava o objeto exato de um passo e foi atualizado para os campos novos `tipo` e `no`.
+- **Frontend:** `cd frontend && npm test` → 202 aprovados (10 novos: construção de cima para baixo na LL(1) e de baixo para cima na SLR(1), ε, teclado, clique na tabela, reprodução automática com relógio falso, pausa ao trocar de técnica ou analisar de novo, erro sintático).
+- **Ponta a ponta, primeira execução:** 46 aprovados e **1 reprovado**: o teste da etapa 3 "reprodução automática avança sozinha e para no fim" procurava o botão pelo nome *Reproduzir* e passou a encontrar dois (o do scanner e o novo).
+- **Análise:** defeito de acessibilidade do código novo, não do teste: dois botões com o mesmo nome na mesma página são ambíguos também para quem usa leitor de tela.
+- **Correção:** os controles sintáticos receberam nomes próprios (por exemplo, *Avanço automático da análise sintática*), e um teste novo garante que não há dois botões com o mesmo nome acessível. O teste da etapa 3 não foi alterado.
+- **Defeito visto no print:** o nó do passo atual ficava fora da área visível do quadro da árvore. O quadro passou a rolar até ele, com teste no navegador.
+- **Resultado final:** `sh scripts/testar.sh` → 267 + 202 + 47 + 1 = **517 aprovados, 0 reprovados**.
+
 ## Execuções — etapa 4, diferencial opcional: assistente de IA com Ollama e Llama 3.2 (16/11/2026)
 
 Ambiente: o mesmo da etapa 4, mais a imagem `ollama/ollama:latest` e o modelo `llama3.2:latest` (2,0 GB), executado só em CPU (12 núcleos, 32 GB de memória).
