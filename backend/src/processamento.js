@@ -1,11 +1,14 @@
 // Processamento do código-fonte já validado.
 // Etapa 3: executa o analisador léxico e monta a resposta de POST /api/analisar.
-// Na etapa 4, o resultado das análises LL(1) e SLR(1) entrará aqui, a partir dos tokens.
+// Etapa 4: se não houve erro léxico, os tokens seguem para a análise sintática.
+// Os campos da etapa 3 não mudam de significado: "sucesso", "mensagem" e "erros"
+// continuam se referindo à análise léxica; o resultado sintático fica em "sintatico".
 const { contarCaracteres } = require("./validacao");
 const { analisarLexico } = require("./scanner");
 const { CATEGORIAS } = require("./minic");
+const { analisarSintaxe, naoExecutado } = require("./parser");
 
-const PROXIMA_ETAPA = "A análise sintática (LL(1) e SLR(1)) ainda não foi implementada: ela chega na etapa 4.";
+const PROXIMA_ETAPA = "A análise semântica ainda não foi implementada: ela chega na etapa 5.";
 
 const plural = (n, singular, varios) => `${n} ${n === 1 ? singular : varios}`;
 
@@ -37,6 +40,8 @@ function processarCodigo(codigo) {
       comentarios: comentarios.length,
       porCategoria,
     },
+    // Decisão de projeto: com erro léxico, o parser não é executado (ver docs/gramatica.md)
+    sintatico: totalErros === 0 ? analisarSintaxe(tokens) : naoExecutado(totalErros),
     proximaEtapa: PROXIMA_ETAPA,
   };
 }

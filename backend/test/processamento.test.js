@@ -24,8 +24,9 @@ test("plural e singular nas mensagens", () => {
   assert.match(processarCodigo("@ $").mensagem, /2 erros léxicos; 0 tokens reconhecidos/);
 });
 
-test("informa que a análise sintática ainda não foi implementada", () => {
-  assert.match(processarCodigo("int x;").proximaEtapa, /sintática.*etapa 4/);
+// Etapa 4: a análise sintática passou a existir; o aviso agora é sobre a etapa 5
+test("informa que a análise semântica ainda não foi implementada", () => {
+  assert.match(processarCodigo("int x;").proximaEtapa, /semântica.*etapa 5/);
 });
 
 test("o resumo conta tokens por categoria, com todas as categorias presentes", () => {

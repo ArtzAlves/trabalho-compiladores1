@@ -45,7 +45,7 @@ describe("POST /api/analisar", () => {
       assert.match(r.headers.get("content-type"), /application\/json/);
       const corpo = await r.json();
       assert.deepStrictEqual(Object.keys(corpo).sort(), [
-        "comentarios", "erros", "mensagem", "proximaEtapa", "recebido", "resumo", "sucesso", "tokens",
+        "comentarios", "erros", "mensagem", "proximaEtapa", "recebido", "resumo", "sintatico", "sucesso", "tokens",
       ]);
       assert.strictEqual(corpo.recebido, true);
       assert.strictEqual(corpo.sucesso, true);
@@ -62,7 +62,7 @@ describe("POST /api/analisar", () => {
       assert.strictEqual(corpo.resumo.linhas, 3);
       assert.strictEqual(corpo.resumo.caracteres, 28);
       assert.strictEqual(corpo.resumo.tokens, 9);
-      assert.match(corpo.proximaEtapa, /etapa 4/);
+      assert.match(corpo.proximaEtapa, /semântica.*etapa 5/); // etapa 4: o aviso passou a falar da próxima etapa
     });
 
     test("o exemplo de resposta do enunciado é reproduzido", async () => {
@@ -248,5 +248,89 @@ describe("POST /api/analisar com erro inesperado no processamento", () => {
   test("registra o erro real no log do servidor", () => {
     assert.ok(registrados.length >= 1);
     assert.match(registrados[0].message, /falha simulada/);
+  });
+});
+
+// Etapa 4: campo "sintatico" de POST /api/analisar e rota GET /api/gramatica
+describe("POST /api/analisar — análise sintática (etapa 4)", () => {
+  let servidor;
+  let base;
+  const analisar = async (codigo) => {
+    const r = await postar(base, { codigo });
+    assert.strictEqual(r.status, 200);
+    return r.json();
+  };
+
+  before(async () => ({ servidor, base } = await iniciar(criarApp())));
+  after(() => servidor.close());
+
+  test("código válido devolve tokens, AST e sucesso", async () => {
+    const corpo = await analisar("int main() {\n    int resultado = 10 + 5 * 2;\n    return 0;\n}");
+    assert.strictEqual(corpo.sucesso, true);
+    assert.strictEqual(corpo.tokens.length, 18);
+    assert.deepStrictEqual(Object.keys(corpo.sintatico), ["executado", "motivo", "sucesso", "tecnica", "erros", "errosOmitidos", "ast", "slr1", "passos"]);
+    assert.deepStrictEqual(
+      [corpo.sintatico.executado, corpo.sintatico.motivo, corpo.sintatico.sucesso, corpo.sintatico.tecnica, corpo.sintatico.erros],
+      [true, null, true, "LL(1)", []],
+    );
+    const declaracao = corpo.sintatico.ast.filhos[0].filhos[0];
+    assert.deepStrictEqual(declaracao.atributos, { tipoDado: "int", nome: "resultado" });
+    const soma = declaracao.filhos[0];
+    assert.deepStrictEqual([soma.tipo, soma.atributos.operador, soma.filhos[0].atributos.valor], ["OperacaoBinaria", "+", "10"]);
+    assert.deepStrictEqual([soma.filhos[1].atributos.operador, soma.filhos[1].filhos.map((f) => f.atributos.valor)], ["*", ["5", "2"]]);
+    assert.deepStrictEqual(corpo.sintatico.slr1, { sucesso: true, erro: null, mesmaAst: true });
+    assert.ok(Array.isArray(corpo.sintatico.passos.ll1) && Array.isArray(corpo.sintatico.passos.slr1));
+    assert.match(corpo.proximaEtapa, /semântica.*etapa 5/);
+  });
+
+  test("erro sintático devolve os erros, AST nula e HTTP 200", async () => {
+    const corpo = await analisar("int main() {\n    int x = 1\n}");
+    assert.strictEqual(corpo.recebido, true);
+    assert.strictEqual(corpo.sucesso, true, "sucesso continua sendo o da análise léxica");
+    assert.deepStrictEqual(corpo.erros, []);
+    assert.strictEqual(corpo.sintatico.sucesso, false);
+    assert.strictEqual(corpo.sintatico.ast, null);
+    assert.strictEqual(corpo.sintatico.erros.length, 1);
+    const erro = corpo.sintatico.erros[0];
+    assert.deepStrictEqual(Object.keys(erro), ["tipo", "codigo", "linha", "coluna", "encontrado", "esperado", "regra", "mensagem", "dica"]);
+    assert.deepStrictEqual([erro.tipo, erro.linha, erro.coluna, erro.encontrado], ["ERRO_SINTATICO", 3, 1, "}"]);
+    assert.ok(erro.esperado.includes("';'"));
+  });
+
+  test("erro léxico: tokens e erros léxicos continuam na resposta, e o parser não é executado", async () => {
+    const corpo = await analisar("int main() {\n    int x;\n    x = 10 @ 2;\n    return 0;\n}");
+    assert.strictEqual(corpo.sucesso, false);
+    assert.strictEqual(corpo.erros.length, 1);
+    assert.strictEqual(corpo.erros[0].tipo, "ERRO_LEXICO");
+    assert.ok(corpo.tokens.length > 0);
+    assert.strictEqual(corpo.sintatico.executado, false);
+    assert.strictEqual(corpo.sintatico.ast, null);
+    assert.deepStrictEqual(corpo.sintatico.erros, []);
+    assert.match(corpo.sintatico.motivo, /erro léxico/);
+  });
+
+  test("entrada vazia continua sendo tratada como na etapa 2", async () => {
+    await esperarErro(await postar(base, { codigo: "" }), 400, "entrada", "CODIGO_VAZIO");
+    await esperarErro(await postar(base, { codigo: "  \n\t" }), 400, "entrada", "CODIGO_EM_BRANCO");
+  });
+
+  test("a resposta de erro sintático não expõe detalhes internos", async () => {
+    const texto = JSON.stringify(await analisar("int main() { x = = 3 }"));
+    assert.doesNotMatch(texto, /node_modules|\.js:\d+|at Object\.|\/app\/|stack/i);
+  });
+
+  test("GET /api/gramatica devolve a EBNF e as tabelas, sem conflitos", async () => {
+    const r = await fetch(`${base}/api/gramatica`);
+    assert.strictEqual(r.status, 200);
+    const g = await r.json();
+    assert.strictEqual(g.ebnf.length, 16);
+    assert.match(g.ebnf[0], /^programa = /);
+    assert.deepStrictEqual([g.ll1.conflitos, g.slr1.conflitos], [[], []]);
+    assert.strictEqual(g.ll1.producoes[0], "Programa → int main ( ) Bloco");
+    assert.deepStrictEqual(g.ll1.follow.Itens, ["}"]);
+    assert.strictEqual(typeof g.ll1.tabela.Fator.id, "number");
+    assert.strictEqual(g.slr1.acao.length, g.slr1.estados.length);
+    assert.strictEqual(g.slr1.acao[0].int[0], "e");
+    assert.ok(g.slr1.acao.some((linha) => linha.$ === "ac"));
   });
 });

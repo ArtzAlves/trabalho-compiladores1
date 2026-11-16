@@ -2,6 +2,8 @@
 // Etapa 1: verificação de saúde e a mensagem "Hello, World!".
 // Etapa 2: recebimento e validação do código-fonte (POST /api/analisar).
 // Etapa 3: POST /api/analisar devolve os tokens e os erros léxicos.
+// Etapa 4: a resposta ganha o campo "sintatico" (AST e erros sintáticos);
+//          GET /api/gramatica devolve a gramática e as tabelas LL(1) e SLR(1).
 //
 // criarApp recebe as dependências por parâmetro para que os testes possam
 // trocar o processamento (por exemplo, para simular um erro inesperado).
@@ -9,6 +11,7 @@ const express = require("express");
 const { version } = require("../package.json");
 const { validarRequisicao } = require("./validacao");
 const { processarCodigo } = require("./processamento");
+const { descreverGramatica } = require("./parser");
 
 // Limite do corpo HTTP. O limite em caracteres do código fica em validacao.js;
 // este é maior para comportar a codificação UTF-8 e as aspas escapadas do JSON.
@@ -36,6 +39,12 @@ function criarApp({ processar = processarCodigo, registrarErro = console.error }
   // Mensagem da etapa 1, mantida por compatibilidade
   app.get("/api/ola", (req, res) => {
     res.json({ mensagem: "Hello, World!", servico: "backend", versao: version });
+  });
+
+  // Gramática, FIRST, FOLLOW e tabelas: não dependem do código enviado
+  const gramatica = descreverGramatica();
+  app.get("/api/gramatica", (req, res) => {
+    res.json(gramatica);
   });
 
   app.post("/api/analisar", express.json({ limit: LIMITE_CORPO }), (req, res) => {
