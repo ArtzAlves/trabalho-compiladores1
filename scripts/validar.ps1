@@ -32,7 +32,7 @@ function ConferirPost($descricao, $corpo, $statusEsperado, $trecho) {
     Write-Host "  ok: $descricao (HTTP $status)"
 }
 
-Executar "[1/6] Removendo contêineres e imagens antigas do projeto" "docker compose down --rmi local --volumes --remove-orphans"
+Executar "[1/6] Removendo contêineres e imagens antigas do projeto" "docker compose down --rmi local --remove-orphans"
 Executar "[2/6] Construindo as imagens sem cache" "docker compose build --no-cache"
 Executar "[3/6] Subindo os serviços e aguardando ficarem saudáveis" "docker compose up -d --wait"
 

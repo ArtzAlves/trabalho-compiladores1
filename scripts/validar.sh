@@ -20,7 +20,7 @@ conferir_post() {
 }
 
 echo "[1/6] Removendo contêineres e imagens antigas do projeto"
-docker compose down --rmi local --volumes --remove-orphans
+docker compose down --rmi local --remove-orphans
 
 echo "[2/6] Construindo as imagens sem cache"
 docker compose build --no-cache

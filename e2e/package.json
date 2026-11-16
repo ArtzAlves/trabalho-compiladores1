@@ -5,9 +5,12 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "test": "playwright test --grep-invert @backend-parado",
+    "test": "playwright test --grep-invert \"@backend-parado|@ia\"",
+    "test:ia": "playwright test --grep @ia-real --workers=1",
+    "test:ia-parada": "playwright test --grep @ia-parada",
     "test:backend-parado": "playwright test --grep @backend-parado",
-    "capturar": "node capturar.js"
+    "capturar": "node capturar.js",
+    "capturar:ia": "node capturar-ia.js"
   },
   "engines": {
     "node": ">=20"
