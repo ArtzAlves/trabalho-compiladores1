@@ -7,6 +7,7 @@ Este arquivo registra as execuções relevantes dos testes automatizados durante
 | Suíte | Local | Ferramenta | Tipo | Comando |
 | --- | --- | --- | --- | --- |
 | Backend — scanner (etapa 3) | `backend/test/scanner.test.js` | `node --test` | Unitário | `cd backend && npm test` |
+| Backend — parser, tabelas e AST (etapa 4) | `backend/test/parser.test.js` | `node --test` | Unitário | `cd backend && npm test` |
 | Backend — rotas da etapa 1 | `backend/test/api.test.js` | `node --test` | Endpoints / regressão | `cd backend && npm test` |
 | Backend — validação | `backend/test/validacao.test.js` | `node --test` | Unitário | `cd backend && npm test` |
 | Backend — processamento | `backend/test/processamento.test.js` | `node --test` | Unitário | `cd backend && npm test` |
@@ -16,13 +17,90 @@ Este arquivo registra as execuções relevantes dos testes automatizados durante
 | Frontend — exemplos | `frontend/test/exemplos.test.js` | `node --test` | Unitário | `cd frontend && npm test` |
 | Frontend — lógica do passo a passo (etapa 3) | `frontend/test/passos.test.js` | `node --test` | Unitário | `cd frontend && npm test` |
 | Frontend — seção de análise léxica (etapa 3) | `frontend/test/lexico.test.js` | `node --test` + jsdom | Interface | `cd frontend && npm test` |
+| Frontend — seção de análise sintática (etapa 4) | `frontend/test/sintatico.test.js` | `node --test` + jsdom | Interface | `cd frontend && npm test` |
 | Frontend — interface | `frontend/test/interface.test.js` | `node --test` + jsdom | Interface | `cd frontend && npm test` |
 | Frontend ↔ backend | `frontend/test/integracao.test.js` | `node --test` | Integração (sem Docker) | `cd frontend && npm test` |
 | Navegador → nginx → backend | `e2e/testes/fluxo.spec.js` | Playwright (Chromium) | Ponta a ponta / regressão | `cd e2e && npm test` |
 | Análise léxica no navegador (etapa 3) | `e2e/testes/lexico.spec.js` | Playwright (Chromium, desktop e celular com toque) | Ponta a ponta | `cd e2e && npm test` |
+| Análise sintática no navegador (etapa 4) | `e2e/testes/sintatico.spec.js` | Playwright (Chromium, desktop e celular com toque) | Ponta a ponta | `cd e2e && npm test` |
 | Backend fora do ar | `e2e/testes/backend-parado.spec.js` | Playwright (Chromium) | Ponta a ponta / falha real | `cd e2e && npm run test:backend-parado` |
 | Instalação limpa | `scripts/validar.sh`, `scripts/validar.ps1` | curl / PowerShell | Implantação e ambiente | `sh scripts/validar.sh` |
 | Tudo em sequência | `scripts/testar.sh` | — | Regressão completa | `sh scripts/testar.sh` |
+
+## Execuções — etapa 4: análise sintática e AST (15 e 16/11/2026)
+
+Ambiente: Arch Linux, Node.js 26.10 fora do Docker, imagens `node:22-alpine` e `nginx:1.27-alpine`, Docker 29.8.1 com Compose 5.5.1, Chromium do Playwright 1.63.0.
+
+Os casos de teste foram definidos em 15/11/2026, **antes** de o parser existir, em [`casos-de-teste.md`](casos-de-teste.md): entradas, erro esperado e posição (linha e coluna) de cada caso. As suítes abaixo implementam esses casos. A ordem de trabalho foi: gramática e tabelas, analisadores, AST, endpoint, interface e, por fim, o navegador; a cada parte, as suítes anteriores foram executadas de novo.
+
+Suítes novas: `backend/test/parser.test.js` (47 testes), 6 testes novos em `backend/test/analisar.test.js`, `frontend/test/sintatico.test.js` (29) e `e2e/testes/sintatico.spec.js` (12).
+
+### 1. Gramática e tabelas
+
+- **Verificação:** construção das tabelas LL(1) e SLR(1) a partir das duas formas da gramática.
+- **Resultado:** 0 conflitos nas duas (LL(1): 45 produções e 21 não terminais; SLR(1): 72 estados). FIRST e FOLLOW de oito não terminais conferidos com o cálculo feito à mão.
+
+### 2. Casos definidos de antemão, antes de escrever os testes
+
+- **Comando:** script avulso que passou as entradas de CT-V, CT-S e CT-B pelo backend.
+- **Primeira execução:** as posições e a quantidade de erros de todos os casos CT-S01 a CT-S11 coincidiram com o que estava documentado (inclusive CT-S10: exatamente dois erros, em 4:13 e 6:5).
+- **Falha encontrada fora dos casos documentados:** `if (a < b < c) { }` gerava **dois** erros: o correto, no segundo `<`, e um em cascata (*"ao analisar uma atribuição, esperava '='"*).
+- **Análise:** depois do primeiro erro, o parser voltava a relatar erros assim que um único token era aceito, e o `c` solto era aceito como início de uma atribuição.
+- **Correção:** o parser só volta a relatar erros depois de aceitar **dois** tokens seguidos. O caso entrou na suíte ("outras construções de C fora da gramática geram um único erro").
+- **Ajuste de redação:** as mensagens diziam "em o programa"; passaram a dizer "ao analisar o programa". A lista de esperados de um bloco, com nove itens, foi resumida para "um comando, uma declaração ou '}'".
+
+### 3. Parser (unitário)
+
+- **Comando:** `cd backend && node --test test/parser.test.js`
+- **Resultado:** 47 aprovados, 0 reprovados.
+- Inclui um teste com 300 sequências aleatórias de tokens: nenhuma lança exceção, as técnicas LL(1) e SLR(1) sempre concordam (aceitam ou rejeitam juntas), a AST é igual quando aceitam e a posição do primeiro erro é a mesma quando rejeitam.
+
+### 4. Regressão do backend
+
+- **Comando:** `cd backend && npm test`
+- **Primeira execução depois de ligar o parser:** 195 testes das etapas 1 a 3, **2 reprovados**: (a) o teste do contrato comparava a lista exata de campos da resposta, que ganhou `sintatico`; (b) dois testes esperavam que `proximaEtapa` falasse da "etapa 4".
+- **Análise:** as duas diferenças são mudanças intencionais e documentadas da etapa 4. Nenhum campo da etapa 3 mudou de significado: para isso, `sucesso` e `mensagem` continuaram se referindo só à análise léxica, em vez de passarem a incluir o resultado sintático, como estava na proposta inicial.
+- **Correção:** valores esperados atualizados nesses testes, com comentário. Nenhum teste do scanner foi alterado, e o scanner não mudou.
+- **Resultado:** 248 aprovados (195 + 53 novos), 0 reprovados.
+
+### 5. Frontend
+
+- **Comando:** `cd frontend && npm test`
+- **Primeira execução:** 152 testes das etapas 2 e 3, **2 reprovados**: o texto de `proximaEtapa` e um teste que contava exatamente uma caixa de aviso no resultado (agora são duas: léxica e sintática).
+- **Correção:** valores esperados atualizados, com comentário; o segundo teste passou a verificar também que a caixa de erro de entrada anterior some.
+- **Resultado:** 181 aprovados (152 + 29 novos), 0 reprovados.
+
+### 6. Ponta a ponta
+
+- **Comando:** `docker compose up -d --build --wait && cd e2e && npm test`
+- **Primeira execução:** 44 aprovados (33 + 11 novos).
+- **Falha encontrada na inspeção visual dos prints, não pelos testes:** a área de texto do JSON da AST aparecia aberta e vazia, ocupando boa parte da seção, embora tivesse o atributo `hidden`.
+- **Análise:** a folha de estilos define `display` para áreas de texto, o que anula o `hidden`. O teste em jsdom só conferia o atributo, e por isso passava.
+- **Correção:** regra `#analise-sintatica [hidden] { display: none !important; }` e um teste novo no navegador que confere que a área está de fato invisível antes do clique, visível depois e invisível ao ocultar.
+- **Resultado:** 45 aprovados, 0 reprovados.
+
+### 7. Bateria completa e instalação limpa
+
+- **Comando:** `sh scripts/testar.sh` e `sh scripts/validar.sh` (16/11/2026)
+- **Resultado:** 248 + 181 + 45 + 1 (backend parado) = **475 aprovados, 0 reprovados**; instalação limpa validada com 18 verificações (4 novas: AST de programa válido, erro sintático localizado, erro léxico sem parser e tabelas sem conflitos).
+
+### Situação dos casos de `casos-de-teste.md`
+
+| Categoria | Casos | Aprovados | Pendentes |
+| --- | --- | --- | --- |
+| Válidos (CT-V) | 14 | 14 | 0 |
+| Erros léxicos (CT-L) | 8 | 8 | 0 |
+| Erros sintáticos (CT-S) | 11 | 11 | 0 |
+| Erros semânticos (CT-M) | 5 | 0 | 5 (etapa 5) |
+| Borda (CT-B) | 9 | 9 | 0 |
+| **Total** | **47** | **42** | **5** |
+
+### Não executado
+
+- `scripts/validar.ps1` recebeu as mesmas verificações novas, mas **não foi executado**: não há Windows disponível.
+- Firefox e WebKit não foram testados; os testes de ponta a ponta rodam só no Chromium.
+- O uso em celular foi testado por emulação (375 px, toque), não em aparelhos reais.
+- Não houve teste com estudantes.
 
 ## Execuções — etapa 3: análise léxica (27/10/2026)
 

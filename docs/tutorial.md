@@ -1,6 +1,6 @@
-# Tutorial: primeiros passos com a análise léxica no AnalisaC
+# Tutorial: primeiros passos com o AnalisaC
 
-Este tutorial é para estudantes de Compiladores. Em cerca de 15 minutos, você vai ver como o analisador léxico (*scanner*) lê um programa, reconhecer as categorias de token e entender as mensagens de erro. Não é preciso instalar nada além do que está no [README](../README.md#6-subindo-acessando-e-derrubando-o-projeto): com a aplicação no ar, abra **http://localhost:8090**.
+Este tutorial é para estudantes de Compiladores. Em cerca de 30 minutos, você vai ver como o analisador léxico (*scanner*) lê um programa e como o analisador sintático (*parser*) organiza os tokens numa árvore. As seções 1 a 5 tratam da análise léxica, e as seções 6 a 9, da sintática. Não é preciso instalar nada além do que está no [README](../README.md#6-subindo-acessando-e-derrubando-o-projeto): com a aplicação no ar, abra **http://localhost:8090**.
 
 ## 1. Três palavras antes de começar
 
@@ -40,7 +40,8 @@ Repare em três coisas:
 
 - O scanner **não para no primeiro erro**: ele registra o problema, pula o trecho e continua. Por isso você vê os 7 erros de uma vez.
 - Os tokens válidos continuam na tabela.
-- `printf` não é erro léxico: para o scanner, é só um identificador. Se a chamada está certa ou não é uma pergunta para a análise sintática (etapa 4).
+- `printf` não é erro léxico: para o scanner, é só um identificador. Se a chamada está certa ou não é uma pergunta para a análise sintática.
+- Abaixo, a seção da análise sintática avisa que **não foi executada**: com tokens faltando, o parser apontaria erros que não existem.
 
 ## 5. Exercícios
 
@@ -57,8 +58,69 @@ Escreva cada trecho na área de código, analise e tente prever o resultado **an
 | 7 | `int x; /* fim` | Onde o erro é apontado? | Na posição do `/*`: o comentário nunca fecha, e todo o resto do código foi lido como comentário. |
 | 8 | `int main( { x = = 3 }` | Há erro léxico? | Não: todos os tokens são válidos. Os problemas são de estrutura, papel do analisador sintático. |
 
-## 6. Para ir além
+## 6. Sua primeira árvore
+
+1. Apague o código, escreva o programa abaixo e clique em **Analisar código**.
+
+   ```c
+   int main() {
+       int resultado = 10 + 5 * 2;
+       return 0;
+   }
+   ```
+
+2. Desça até **Análise sintática do código enviado**. A mensagem *Análise sintática concluída* diz que a ordem dos tokens segue a gramática do MiniC.
+3. Em **Árvore sintática abstrata (AST)**, clique em **Expandir tudo**.
+4. Clique no nó **Operação: \* (multiplicação)**. À direita, o trecho `5 * 2` fica destacado no código, e o quadro mostra a regra da gramática que o nó representa.
+
+**Observe:** a multiplicação está *abaixo* da adição. Numa AST, o que está mais abaixo é calculado primeiro: é assim que a árvore guarda a precedência, sem precisar de parênteses.
+
+Três coisas diferentes para não confundir:
+
+- a **sequência de tokens** (fim da seção da análise léxica) é uma lista plana;
+- a **árvore de derivação** registra cada regra da gramática aplicada, com todos os tokens. Você a vê sendo construída no passo a passo (seção 8);
+- a **AST** é a versão enxuta: `;`, `(`, `)`, `{` e `}` não aparecem, porque a forma da árvore já diz o que eles diziam.
+
+## 7. Provoque erros sintáticos
+
+Escolha o exemplo **Programa com erros intencionais** e analise. Há um erro léxico (`@`), e a análise sintática **não é executada**. Troque `x = 10 @ 2;` por `x = 10;` e analise de novo. Agora aparecem dois erros sintáticos.
+
+Em cada erro, repare em quatro informações:
+
+- **Encontrado:** o token que o analisador leu;
+- **Esperado:** o que a gramática aceitaria naquele ponto;
+- **Regra da gramática:** a construção que estava sendo analisada;
+- **Dica:** uma sugestão de correção.
+
+O segundo erro é apontado na linha 6, no `}`, mas a dica fala da linha 5. É assim com todo compilador: a falta de um `;` só é percebida quando chega o token seguinte.
+
+## 8. Duas técnicas, a mesma árvore
+
+Em **Passo a passo do analisador sintático**, a tabela mostra a pilha, a entrada que falta ler e a ação de cada passo.
+
+- Em **LL(1) — descendente**, o analisador começa pelo símbolo inicial (`Programa`) e vai *expandindo* não terminais até chegar aos tokens.
+- Troque para **SLR(1) — ascendente**: agora ele *empilha* tokens e, quando reconhece o lado direito de uma regra, *reduz* para o não terminal. O programa só é aceito quando sobra o símbolo inicial.
+
+As duas técnicas leem os mesmos tokens e chegam à mesma AST. Para ver de onde vêm as decisões, abra **Gramática do MiniC, FIRST, FOLLOW e tabelas de análise**.
+
+## 9. Exercícios de análise sintática
+
+Escreva cada trecho dentro de `int main() { ... return 0; }`, tente prever o resultado e confira.
+
+| # | Código | Pergunta | Resposta |
+| --- | --- | --- | --- |
+| 1 | `r = 20 - 5 - 3;` | Qual subtração fica mais abaixo na árvore? | A primeira (`20 - 5`): operadores iguais associam à esquerda, e o resultado é 12, não 18. |
+| 2 | `r = (10 + 5) * 2;` | Onde estão os parênteses na AST? | Em lugar nenhum. A adição passou a ficar abaixo da multiplicação, e isso basta. |
+| 3 | `r = 2 * 3 + 4;` e `r = 2 + 3 * 4;` | As árvores têm a mesma raiz? | Sim, a adição nos dois casos. Muda o lado em que a multiplicação fica. |
+| 4 | `if (x > 0) x = 1;` | É C válido. Por que é erro aqui? | No MiniC, o corpo de `if` precisa estar entre chaves. A dica do erro diz isso. |
+| 5 | `x = 1 + * 2;` | O que o analisador esperava no lugar do `*`? | Um identificador, uma constante ou `(`: depois de `+` vem um operando. |
+| 6 | `int while;` | Por que o scanner não reclamou? | Para o scanner, `int` e `while` são tokens válidos. Quem sabe que depois do tipo vem um nome é a gramática. |
+| 7 | `y = 1;` sem declarar `y` | Há erro? | Não, nem léxico nem sintático: a estrutura está certa. Variável não declarada é erro **semântico**, assunto da etapa 5. |
+| 8 | `if (a < b < c) { }` | Onde é o erro? | No segundo `<`: a gramática aceita no máximo um operador relacional por expressão. |
+
+## 10. Para ir além
 
 - A especificação completa das categorias, erros e posições está em [`docs/lexico.md`](lexico.md).
 - O código do scanner é curto e comentado: [`backend/src/scanner.js`](../backend/src/scanner.js). Procure o ramo que trata identificadores e compare com o padrão da seção 1 deste tutorial.
-- A **Sequência de tokens**, no fim da página, é exatamente o que o analisador sintático vai receber na etapa 4.
+- A gramática completa, o formato da AST e a recuperação de erros estão em [`docs/gramatica.md`](gramatica.md).
+- Os analisadores estão em [`backend/src/parser.js`](../backend/src/parser.js), e o cálculo de FIRST, FOLLOW e das tabelas, em [`backend/src/tabelas.js`](../backend/src/tabelas.js).

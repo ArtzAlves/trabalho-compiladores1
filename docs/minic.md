@@ -1,6 +1,6 @@
 # MiniC — subconjunto de C tratado pelo AnalisaC
 
-Este documento registra o recorte da linguagem para as próximas etapas. Todo programa MiniC válido também é um programa C válido.
+Este documento resume o recorte da linguagem. Todo programa MiniC válido também é um programa C válido.
 
 ## Construções da primeira versão
 
@@ -53,14 +53,6 @@ Implementados na etapa 3. A especificação completa (padrões, erros, posiçõe
 | Delimitadores | `( ) { } ;` |
 | Comentários (ignorados) | `// linha` e `/* bloco */` |
 
-## Gramática de expressões (esboço para a etapa sintática)
+## Gramática
 
-A gramática abaixo já está sem recursão à esquerda, o que a torna adequada à análise LL(1). Para a análise SLR(1), será usada a versão equivalente com recursão à esquerda (`E → E + T | T`).
-
-```
-E  → T E'
-E' → + T E' | - T E' | ε
-T  → F T'
-T' → * F T' | / F T' | ε
-F  → ( E ) | id | num
-```
+Implementada na etapa 4. A gramática formal (EBNF), a precedência dos operadores, o analisador sintático e o formato da AST estão em [`gramatica.md`](gramatica.md).
