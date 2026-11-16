@@ -53,6 +53,9 @@ ConferirPost "código válido" '{"codigo":"int main() {\n    return 0;\n}"}' 200
 ConferirPost "análise léxica: token com linha e coluna" '{"codigo":"int numero = 10;"}' 200 '{"tipo":"IDENTIFICADOR","lexema":"numero","linha":1,"coluna":5'
 ConferirPost "análise léxica: sucesso sem erros" '{"codigo":"int x;"}' 200 '"sucesso":true'
 ConferirPost "erro léxico localizado" '{"codigo":"x = 10 @ 2;"}' 200 '"codigo":"CARACTERE_INVALIDO","lexema":"@","linha":1,"coluna":8'
+ConferirPost "análise sintática: AST do programa válido" '{"codigo":"int main() {\n    return 0;\n}"}' 200 '"sintatico":{"executado":true,"motivo":null,"sucesso":true'
+ConferirPost "erro sintático localizado" '{"codigo":"int main() {\n    int x = 1\n}"}' 200 '"tipo":"ERRO_SINTATICO","codigo":"TOKEN_INESPERADO","linha":3,"coluna":1,"encontrado":"}"'
+ConferirPost "erro léxico não executa o parser" '{"codigo":"int main() { x = 1 @ 2; }"}' 200 '"sintatico":{"executado":false'
 ConferirPost "código vazio" '{"codigo":""}' 400 "CODIGO_VAZIO"
 ConferirPost "código só com espaços" '{"codigo":"   "}' 400 "CODIGO_EM_BRANCO"
 ConferirPost "campo ausente" '{}' 400 "CAMPO_AUSENTE"

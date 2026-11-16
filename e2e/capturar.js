@@ -47,5 +47,33 @@ for (let k = 0; k < 6; k += 1) await page.getByRole("button", { name: "Próximo 
 await page.locator("#analise-lexica").scrollIntoViewIfNeeded();
 await page.screenshot({ path: new URL("interface-celular.png", DOCS).pathname });
 
+// 5. Etapa 4: AST com um nó selecionado (a multiplicação de 10 + 5 * 2)
+const secao = (p) => p.locator("#analise-sintatica");
+async function analisarCodigo(p, codigo) {
+  await p.getByLabel("Código-fonte MiniC").fill(codigo);
+  await p.getByRole("button", { name: "Analisar código" }).click();
+  await secao(p).waitFor();
+}
+page = await abrir({ width: 1366, height: 900 });
+await analisarCodigo(page, "int main() {\n    int resultado = 10 + 5 * 2;\n    int outro = (20 - 5 - 3) * 2;\n    if (resultado > outro) {\n        resultado = outro;\n    }\n    return 0;\n}");
+await secao(page).getByRole("button", { name: "Expandir Declaração: int resultado" }).click();
+await secao(page).getByRole("button", { name: "Expandir Operação: + (adição)" }).click();
+await secao(page).locator(".no-rotulo", { hasText: "Operação: * (multiplicação)" }).first().click();
+await secao(page).screenshot({ path: new URL("sintatico-ast.png", DOCS).pathname });
+
+// 6. Etapa 4: erros sintáticos (o exemplo com erros, sem o erro léxico)
+await analisarCodigo(page, "int main() {\n    int x;\n    x = 10;\n    if (x > ) {\n        x = x + 1\n    }\n    return 0;\n}");
+await secao(page).getByRole("button", { name: /Ver no código o erro sintático da linha 6/ }).click();
+await secao(page).screenshot({ path: new URL("sintatico-erros.png", DOCS).pathname });
+await page.close();
+
+// 7. Etapa 4 no celular
+page = await abrir({ width: 390, height: 844 });
+await analisarCodigo(page, "int main() {\n    int r = 10 + 5 * 2;\n    return 0;\n}");
+await secao(page).getByRole("button", { name: "Expandir tudo" }).click();
+await secao(page).locator(".no-rotulo", { hasText: "Operação: * (multiplicação)" }).first().click();
+await secao(page).locator(".sintatico-arvore").scrollIntoViewIfNeeded();
+await page.screenshot({ path: new URL("sintatico-celular.png", DOCS).pathname });
+
 await navegador.close();
-console.log("Prints salvos em docs/: interface.png, interface-erros.png, interface-entrada-vazia.png e interface-celular.png");
+console.log("Prints salvos em docs/: interface.png, interface-erros.png, interface-entrada-vazia.png, interface-celular.png, sintatico-ast.png, sintatico-erros.png e sintatico-celular.png");
