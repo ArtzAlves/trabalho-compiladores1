@@ -97,7 +97,7 @@ Suítes novas: `backend/test/parser.test.js` (47 testes), 6 testes novos em `bac
 
 ### Não executado
 
-- `scripts/validar.ps1` recebeu as mesmas verificações novas, mas **não foi executado**: não há Windows disponível.
+- **Windows:** em 16/11/2026, o autor executou e testou a aplicação no Windows, e ela funcionou. Esse teste foi manual, feito fora do ambiente de desenvolvimento; as suítes automatizadas (`npm test` e Playwright) têm execução registrada só em Linux. Isso atualiza a pendência "não testado no Windows" registrada nas etapas 2 e 3.
 - Firefox e WebKit não foram testados; os testes de ponta a ponta rodam só no Chromium.
 - O uso em celular foi testado por emulação (375 px, toque), não em aparelhos reais.
 - Não houve teste com estudantes.

@@ -687,7 +687,7 @@ Passo a passo equivalente, feito à mão:
 - O uso em celular foi testado com emulação no Chromium (375 px, toque), não em aparelhos reais nem com estudantes.
 - O `<textarea>` converte quebras de linha do Windows (CRLF) em LF, como define o HTML; o backend aceita os dois formatos.
 - Se o backend parar enquanto a página está aberta, a primeira tentativa pode levar até 2 s para mostrar a falha de comunicação (o tempo de cache de DNS do nginx).
-- **Não testado no Windows:** `scripts/validar.ps1` foi atualizado com as mesmas verificações do `validar.sh`, mas não foi executado, porque o desenvolvimento foi feito em Linux, sem Windows nem PowerShell disponíveis (detalhes em [`docs/testes.md`](docs/testes.md)).
+- **Windows:** a aplicação foi executada e testada no Windows pelo autor em 16/11/2026, e funcionou. As suítes automatizadas (`npm test` e Playwright) têm execução registrada só em Linux (detalhes em [`docs/testes.md`](docs/testes.md)).
 - Os testes de ponta a ponta rodam só no Chromium (Firefox e WebKit não foram testados).
 
 ## 16. Problemas comuns
