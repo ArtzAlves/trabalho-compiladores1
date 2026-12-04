@@ -7,6 +7,8 @@ services:
       context: ./backend
     environment:
       PORT: "3000"
+      # Etapa 5: uma linha de log por análise (veja com: docker compose logs -f backend)
+      ANALISAC_LOG: "1"
       # Diferencial opcional: endereço do Ollama na rede interna e modelo usado
       OLLAMA_BASE_URL: "http://ollama:11434"
       OLLAMA_MODEL: "llama3.2"

@@ -45,8 +45,8 @@ describe("POST /api/analisar", () => {
       assert.match(r.headers.get("content-type"), /application\/json/);
       const corpo = await r.json();
       assert.deepStrictEqual(Object.keys(corpo).sort(), [
-        "comentarios", "erros", "mensagem", "proximaEtapa", "recebido", "resumo", "sintatico", "sucesso", "tokens",
-      ]);
+        "comentarios", "erros", "mensagem", "proximaEtapa", "recebido", "resumo", "semantico", "sintatico", "sucesso", "tokens",
+      ]); // etapa 5: entrou o campo "semantico"; os demais continuam iguais
       assert.strictEqual(corpo.recebido, true);
       assert.strictEqual(corpo.sucesso, true);
       assert.strictEqual(corpo.mensagem, "Análise léxica concluída: 9 tokens reconhecidos, nenhum erro léxico.");
@@ -332,5 +332,103 @@ describe("POST /api/analisar — análise sintática (etapa 4)", () => {
     assert.strictEqual(g.slr1.acao.length, g.slr1.estados.length);
     assert.strictEqual(g.slr1.acao[0].int[0], "e");
     assert.ok(g.slr1.acao.some((linha) => linha.$ === "ac"));
+  });
+});
+
+// Etapa 5: campo "semantico" (tabela de símbolos e erros semânticos)
+describe("POST /api/analisar — análise semântica (etapa 5)", () => {
+  let servidor;
+  let base;
+  before(async () => ({ servidor, base } = await iniciar(criarApp())));
+  after(() => servidor.close());
+
+  const analisar = async (codigo) => {
+    const r = await postar(base, { codigo });
+    assert.strictEqual(r.status, 200);
+    return r.json();
+  };
+  const CAMPOS = ["executado", "motivo", "sucesso", "estrategia", "tabelaSimbolos", "escopos", "erros", "alertas", "anotacoes", "resumo", "passos", "passosOmitidos"];
+
+  test("código válido: tokens, AST, tabela de símbolos e sucesso nas três análises", async () => {
+    const corpo = await analisar("int main() {\n    int resultado = 10 + 5 * 2;\n    return resultado;\n}");
+    assert.deepStrictEqual([corpo.sucesso, corpo.sintatico.sucesso, corpo.semantico.sucesso], [true, true, true]);
+    assert.ok(corpo.tokens.length > 0 && corpo.sintatico.ast);
+    assert.deepStrictEqual(Object.keys(corpo.semantico), CAMPOS);
+    const r = corpo.semantico.tabelaSimbolos.find((s) => s.nome === "resultado");
+    assert.deepStrictEqual([r.tipo, r.escopo, r.linha, r.coluna, r.inicializado], ["int", "main", 2, 9, true]);
+    assert.deepStrictEqual([corpo.semantico.erros, corpo.semantico.alertas], [[], []]);
+  });
+
+  test("erro semântico: HTTP 200, erros com regra e posição, tabela parcial preservada", async () => {
+    const corpo = await analisar("int main() {\n    int x = 10;\n    total = x + 5;\n    return 0;\n}");
+    assert.strictEqual(corpo.sucesso, true, "léxico ok");
+    assert.strictEqual(corpo.sintatico.sucesso, true, "sintático ok");
+    assert.strictEqual(corpo.semantico.sucesso, false);
+    const [erro] = corpo.semantico.erros;
+    assert.deepStrictEqual([erro.tipo, erro.regra, erro.linha, erro.coluna], ["ERRO_SEMANTICO", "IDENTIFICADOR_NAO_DECLARADO", 3, 5]);
+    assert.match(erro.mensagem, /'total'/);
+    assert.deepStrictEqual(corpo.semantico.tabelaSimbolos.map((s) => s.nome), ["main", "x"]);
+  });
+
+  test("erro sintático: a análise semântica não é executada, e o motivo é informado", async () => {
+    const corpo = await analisar("int main() {\n    int x = 1\n}");
+    assert.strictEqual(corpo.sintatico.sucesso, false);
+    assert.deepStrictEqual(Object.keys(corpo.semantico), CAMPOS);
+    assert.deepStrictEqual([corpo.semantico.executado, corpo.semantico.sucesso, corpo.semantico.tabelaSimbolos, corpo.semantico.erros], [false, false, [], []]);
+    assert.match(corpo.semantico.motivo, /erro sintático/);
+  });
+
+  test("erro léxico: nem a sintática nem a semântica são executadas", async () => {
+    const corpo = await analisar("int main() {\n    int x = 10 @ 2;\n}");
+    assert.strictEqual(corpo.sucesso, false);
+    assert.strictEqual(corpo.sintatico.executado, false);
+    assert.strictEqual(corpo.semantico.executado, false);
+    assert.match(corpo.semantico.motivo, /erro léxico/);
+  });
+
+  test("campos das etapas 3 e 4 continuam com o mesmo formato", async () => {
+    const corpo = await analisar("int main() {\n    int x = 10;\n    total = x + 5;\n    return 0;\n}");
+    assert.deepStrictEqual(Object.keys(corpo.sintatico), ["executado", "motivo", "sucesso", "tecnica", "erros", "errosOmitidos", "ast", "slr1", "passos"]);
+    assert.deepStrictEqual(Object.keys(corpo.tokens[0]), ["tipo", "lexema", "linha", "coluna", "descricao"]);
+    assert.deepStrictEqual(Object.keys(corpo.resumo), ["linhas", "caracteres", "tokens", "erros", "errosOmitidos", "comentarios", "porCategoria"]);
+  });
+
+  test("entrada vazia continua sendo recusada como na etapa 2", async () => {
+    await esperarErro(await postar(base, { codigo: "" }), 400, "entrada", "CODIGO_VAZIO");
+  });
+
+  test("a resposta com erros semânticos não expõe detalhes internos", async () => {
+    const texto = JSON.stringify(await analisar("int main() {\n    a = b / 0;\n    if (a) { }\n    return 1.5;\n}"));
+    assert.doesNotMatch(texto, /node_modules|\.js:\d+|at Object\.|\/app\/|stack/i);
+  });
+});
+
+// Etapa 5: logs visíveis (opcional) — uma linha por análise, sem o código do estudante
+describe("log de cada análise", () => {
+  test("registra o resultado das três fases e as regras violadas", async () => {
+    const linhas = [];
+    const app = criarApp({ registrarAnalise: (linha) => linhas.push(linha) });
+    const { servidor, base } = await iniciar(app);
+    try {
+      await postar(base, { codigo: "int main() {\n    int segredo = 1;\n    total = segredo;\n    return 0;\n}" });
+      await postar(base, { codigo: "int main() { int x = 1 }" });
+    } finally {
+      servidor.close();
+    }
+    assert.strictEqual(linhas.length, 2);
+    assert.match(linhas[0], /^\[analisar\] 5 linha\(s\), \d+ token\(s\) \| léxico: ok \| sintático: ok \| semântico: 1 erro\(s\), 0 alerta\(s\), 2 símbolo\(s\) \[IDENTIFICADOR_NAO_DECLARADO@3:5\] \| \d+ ms$/);
+    assert.match(linhas[1], /sintático: 1 erro\(s\) \| semântico: não executado/);
+    assert.doesNotMatch(linhas.join("\n"), /segredo/, "o log não copia o código");
+  });
+
+  test("uma falha no log não derruba a análise", async () => {
+    const app = criarApp({ registrarAnalise: () => { throw new Error("disco cheio"); } });
+    const { servidor, base } = await iniciar(app);
+    try {
+      const r = await postar(base, { codigo: "int main() { return 0; }" });
+      assert.strictEqual(r.status, 200);
+    } finally {
+      servidor.close();
+    }
   });
 });

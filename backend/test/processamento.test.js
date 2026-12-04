@@ -27,6 +27,7 @@ test("plural e singular nas mensagens", () => {
 // Etapa 4: a análise sintática passou a existir; o aviso agora é sobre a etapa 5
 test("informa que a análise semântica ainda não foi implementada", () => {
   assert.match(processarCodigo("int x;").proximaEtapa, /semântica.*etapa 5/);
+  assert.match(processarCodigo("int x;").proximaEtapa, /etapa 6/); // etapa 5: o aviso passou a falar da etapa 6
 });
 
 test("o resumo conta tokens por categoria, com todas as categorias presentes", () => {

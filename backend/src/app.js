@@ -2,6 +2,8 @@
 // Etapa 1: verificação de saúde e a mensagem "Hello, World!".
 // Etapa 2: recebimento e validação do código-fonte (POST /api/analisar).
 // Etapa 3: POST /api/analisar devolve os tokens e os erros léxicos.
+// Etapa 5: a resposta ganha o campo "semantico" (tabela de símbolos e erros
+//          semânticos) e cada análise pode deixar uma linha de log no console.
 // Etapa 4: a resposta ganha o campo "sintatico" (AST e erros sintáticos);
 //          GET /api/gramatica devolve a gramática e as tabelas LL(1) e SLR(1);
 //          POST /api/ia/explicar (opcional) pede uma explicação ao Ollama.
@@ -29,7 +31,20 @@ function responderErro(res, status, erro) {
   res.status(status).json({ recebido: false, erro });
 }
 
-function criarApp({ processar = processarCodigo, registrarErro = console.error, explicar = explicarComIA } = {}) {
+// Linha de log de uma análise (etapa 5, "logs visíveis"): resume o resultado de
+// cada fase sem copiar o código do estudante. Ligada com ANALISAC_LOG=1.
+function resumirAnalise(r, milissegundos) {
+  const sint = !r.sintatico?.executado ? "não executado" : r.sintatico.sucesso ? "ok" : `${r.sintatico.erros.length} erro(s)`;
+  const sem = r.semantico;
+  const semTexto = !sem?.executado
+    ? "não executado"
+    : `${sem.erros.length} erro(s), ${sem.alertas.length} alerta(s), ${sem.tabelaSimbolos.length} símbolo(s)${[...sem.erros, ...sem.alertas].length ? ` [${[...sem.erros, ...sem.alertas].slice(0, 5).map((d) => `${d.regra}@${d.linha}:${d.coluna}`).join(", ")}]` : ""}`;
+  return `[analisar] ${r.resumo.linhas} linha(s), ${r.tokens.length} token(s) | léxico: ${r.sucesso ? "ok" : `${r.resumo.erros} erro(s)`} | sintático: ${sint} | semântico: ${semTexto} | ${milissegundos} ms`;
+}
+
+const registroPadrao = process.env.ANALISAC_LOG === "1" ? console.log : () => {};
+
+function criarApp({ processar = processarCodigo, registrarErro = console.error, explicar = explicarComIA, registrarAnalise = registroPadrao } = {}) {
   const app = express();
   app.disable("x-powered-by");
 
@@ -65,7 +80,14 @@ function criarApp({ processar = processarCodigo, registrarErro = console.error, 
 
     // Erros léxicos fazem parte do resultado da análise (sucesso: false), e não
     // de um pedido inválido: por isso a resposta continua sendo HTTP 200.
-    res.json({ recebido: true, ...processar(validacao.codigo) });
+    const inicio = Date.now();
+    const resultado = processar(validacao.codigo);
+    try {
+      registrarAnalise(resumirAnalise(resultado, Date.now() - inicio));
+    } catch {
+      // o log nunca pode derrubar a análise
+    }
+    res.json({ recebido: true, ...resultado });
   });
 
   // Diferencial opcional: explicação didática gerada por IA (Ollama + Llama 3.2).
@@ -130,4 +152,4 @@ function criarApp({ processar = processarCodigo, registrarErro = console.error, 
   return app;
 }
 
-module.exports = { criarApp };
+module.exports = { criarApp, resumirAnalise };

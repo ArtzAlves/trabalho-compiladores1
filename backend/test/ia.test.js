@@ -208,3 +208,42 @@ describe("POST /api/ia/explicar", () => {
     }
   });
 });
+
+// Etapa 5: a IA também explica diagnósticos semânticos e símbolos da tabela
+describe("montagem do pedido — análise semântica (etapa 5)", () => {
+  const COM_ERRO_SEMANTICO = "int main() {\n    int x = 10;\n    total = x + 5;\n    return 0;\n}";
+
+  test("diagnóstico semântico: envia a mensagem, a regra violada, o nó da AST, a tabela e a correção do analisador", () => {
+    const texto = prepararPedido({ tipo: "semantico", codigo: COM_ERRO_SEMANTICO, indice: 0 }).mensagens[1].content;
+    assert.match(texto, /Erro semântico relatado pelo analisador semântico: Erro semântico na linha 3, coluna 5: o identificador 'total'/);
+    assert.match(texto, /Regra semântica violada \(IDENTIFICADOR_NAO_DECLARADO/);
+    assert.match(texto, /Nó da AST onde o problema foi detectado: Atribuição: total =, linha 3/);
+    assert.match(texto, /- x: int, main, linha 2/);
+    assert.match(texto, /Correção indicada pelo analisador: Declare a variável antes de usá-la/);
+  });
+
+  test("os alertas vêm depois dos erros na numeração do índice", () => {
+    const codigo = "int main() {\n    int u;\n    y = 1;\n    return 0;\n}";
+    assert.match(prepararPedido({ tipo: "semantico", codigo, indice: 0 }).mensagens[1].content, /É um ERRO/);
+    assert.match(prepararPedido({ tipo: "semantico", codigo, indice: 1 }).mensagens[1].content, /É um ALERTA/);
+  });
+
+  test("símbolo: envia tipo, escopo, usos, sombreamento e os escopos do programa", () => {
+    const codigo = "int main() {\n    int x = 1;\n    {\n        int x = 2;\n        x = x + 1;\n    }\n    return x;\n}";
+    const texto = prepararPedido({ tipo: "simbolo", codigo, indice: 2 }).mensagens[1].content;
+    assert.match(texto, /Símbolo selecionado da tabela de símbolos: 'x', categoria variável, tipo int, escopo "bloco \(linha 3\)"/);
+    assert.match(texto, /Lido nas posições: linha 5, coluna 13/);
+    assert.match(texto, /Sombreia a variável 'x' do escopo "main", declarada na linha 2/);
+    assert.match(texto, /Região onde ESTE símbolo é visível: da declaração \(linha 4\) até o fim do escopo "bloco \(linha 3\)" \(linha 6\)\. Fora dessa região ele NÃO é visível; fora dela, o nome 'x' se refere a OUTRA variável, a do escopo "main"/);
+  });
+
+  test("índice inexistente e código com erro sintático respondem IA_SEM_ALVO", () => {
+    assert.throws(() => prepararPedido({ tipo: "semantico", codigo: COM_ERRO_SEMANTICO, indice: 9 }), { codigo: "IA_SEM_ALVO" });
+    assert.throws(() => prepararPedido({ tipo: "simbolo", codigo: COM_ERRO, indice: 0 }), { codigo: "IA_SEM_ALVO" });
+  });
+
+  test("a instrução de sistema não diz mais que a análise semântica não existe", () => {
+    assert.doesNotMatch(INSTRUCAO_DE_SISTEMA, /semântica ainda não existe/);
+    assert.match(INSTRUCAO_DE_SISTEMA, /léxica, sintática e semântica/);
+  });
+});
