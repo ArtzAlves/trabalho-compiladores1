@@ -4,6 +4,7 @@
 //
 // Tudo o que vem do servidor é inserido com textContent, nunca como HTML.
 import { criarQuadroDeIA } from "./ia.js";
+import { seloDaFase } from "./fases.js";
 
 const ROTULO_DO_TIPO = {
   Programa: "Programa",
@@ -106,6 +107,7 @@ export function mostrarSintatico({ documento, destino, dados, codigo, buscarGram
     }
   } else {
     aviso.append(
+      seloDaFase(documento, "sintatico"),
       criar("p", "aviso-titulo", "Erros sintáticos encontrados"),
       criar("p", "aviso-mensagem", `Os tokens estão corretos, mas a ordem deles não segue a gramática: ${totalErros} ${totalErros === 1 ? "erro sintático" : "erros sintáticos"}. A árvore não é exibida enquanto houver erro.`),
     );
@@ -155,7 +157,9 @@ export function mostrarSintatico({ documento, destino, dados, codigo, buscarGram
     const lista = criar("ol");
     for (const erro of sintatico.erros) {
       const item = criar("li");
-      item.append(criar("p", "erro-mensagem", erro.mensagem));
+      const cabeca = criar("p", "diagnostico-cabeca");
+      cabeca.append(seloDaFase(documento, "sintatico"));
+      item.append(cabeca, criar("p", "erro-mensagem", erro.mensagem));
       const quadro = criar("dl", "erro-detalhes");
       quadro.append(criar("dt", null, "Encontrado"), criar("dd", null, erro.encontrado));
       quadro.append(criar("dt", null, "Esperado"), criar("dd", null, erro.esperado.join(", ")));
@@ -187,6 +191,7 @@ export function mostrarSintatico({ documento, destino, dados, codigo, buscarGram
 
   // -------------------------------------------------------------------- AST
   let selecionado = null;
+  let selecionarNo = () => false;
   if (situacao === "ok") {
     const secaoArvore = criar("section", "sintatico-arvore");
     secaoArvore.append(criar("h3", null, "Árvore sintática abstrata (AST)"));
@@ -279,6 +284,14 @@ export function mostrarSintatico({ documento, destino, dados, codigo, buscarGram
         quadro.append(criar("dt", null, chave), criar("dd", null, String(valor)));
       }
       quadro.append(criar("dt", null, "Filhos"), criar("dd", null, no.filhos.length ? no.filhos.map((f) => f.tipo).join(", ") : "nenhum (é uma folha)"));
+      // Etapa 5: relação com a análise semântica (tipo calculado e símbolo criado)
+      const mesmaPosicao = (a) => a.linha === no.linha && a.coluna === no.coluna && a.linhaFim === no.linhaFim && a.colunaFim === no.colunaFim;
+      const anotacao = dados.semantico?.anotacoes?.find((a) => a.tipoNo === no.tipo && mesmaPosicao(a));
+      if (anotacao) quadro.append(criar("dt", null, "Tipo (análise semântica)"), criar("dd", null, anotacao.tipo === "erro" ? "indefinido (a expressão tem erro semântico)" : anotacao.tipo));
+      const simboloCriado = dados.semantico?.tabelaSimbolos?.find((s) => s.no.tipo === no.tipo && mesmaPosicao(s.no) && s.categoria === "variável");
+      if (simboloCriado) quadro.append(criar("dt", null, "Símbolo criado"), criar("dd", null, `'${simboloCriado.nome}' (${simboloCriado.tipo}) no escopo “${simboloCriado.escopo}”`));
+      const diagnosticosDoNo = [...(dados.semantico?.erros ?? []), ...(dados.semantico?.alertas ?? [])].filter((d) => d.no.tipo === no.tipo && mesmaPosicao(d.no));
+      if (diagnosticosDoNo.length) quadro.append(criar("dt", null, "Diagnósticos semânticos"), criar("dd", null, diagnosticosDoNo.map((d) => `${d.gravidade}: ${d.titulo}`).join("; ")));
       const regra = criar("dd");
       regra.append(criar("code", null, no.regra));
       quadro.append(criar("dt", null, "Regra da gramática"), regra);
@@ -337,6 +350,17 @@ export function mostrarSintatico({ documento, destino, dados, codigo, buscarGram
 
     secaoArvore.append(barra, colunas, areaJson, textual);
     destino.append(secaoArvore);
+
+    // Etapa 5: a seção semântica pede para mostrar o nó da AST que originou um diagnóstico ou símbolo
+    selecionarNo = (alvo) => {
+      const registro = itens.find(({ no }) => ["tipo", "linha", "coluna", "linhaFim", "colunaFim"].every((c) => no[c] === alvo[c]));
+      if (!registro) return false;
+      for (const r of itens) if (r.grupo && r.item.contains(registro.item) && r !== registro) definirAberto(r, true);
+      selecionar(registro);
+      registro.rotulo.scrollIntoView?.({ block: "center" });
+      registro.rotulo.focus();
+      return true;
+    };
   }
 
   // ------------------------------------------------------- passo a passo
@@ -683,5 +707,6 @@ export function mostrarSintatico({ documento, destino, dados, codigo, buscarGram
       pausarPassos();
     },
     selecionado: () => selecionado?.no ?? null,
+    selecionarNo: (alvo) => selecionarNo(alvo),
   };
 }

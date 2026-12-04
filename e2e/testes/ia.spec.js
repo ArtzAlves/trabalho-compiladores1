@@ -54,6 +54,25 @@ test.describe("com o modelo real @ia @ia-real", () => {
   });
 });
 
+// Etapa 5: diagnóstico semântico e símbolo da tabela
+test.describe("análise semântica com o modelo real @ia @ia-real", () => {
+  test.setTimeout(400000);
+  const resposta = { timeout: 180000 };
+  const semantica = (page) => page.locator("#analise-semantica");
+
+  test("explica um erro semântico e um símbolo da tabela", async ({ page }) => {
+    await enviar(page, "int main() {\n    int x = 10;\n    total = x + 5;\n    return 0;\n}");
+    const erro = semantica(page).locator(".diagnostico .quadro-ia").first();
+    await erro.getByRole("button", { name: "Entender erro com IA" }).click();
+    await expect(erro.locator(".ia-selo")).toContainText("Explicação gerada por IA (llama3.2)", resposta);
+    expect((await erro.locator(".ia-texto").textContent()).length).toBeGreaterThan(80);
+    await semantica(page).locator('tr[data-simbolo="1"] .nome-simbolo').click();
+    const simbolo = semantica(page).locator(".detalhe-semantico .quadro-ia");
+    await simbolo.getByRole("button", { name: "Explicar símbolo com IA" }).click();
+    await expect(simbolo.locator(".ia-selo")).toBeVisible(resposta);
+  });
+});
+
 test.describe("com o Ollama parado @ia @ia-parada", () => {
   test("a IA avisa que está indisponível, e a análise continua funcionando", async ({ page }) => {
     await enviar(page, PROGRAMA);

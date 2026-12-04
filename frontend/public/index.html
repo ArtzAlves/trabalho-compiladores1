@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AnalisaC — simulador de análise sintática para MiniC</title>
-  <meta name="description" content="Software educacional de compiladores: análise léxica passo a passo de programas MiniC (subconjunto de C), base para as análises LL(1) e SLR(1).">
+  <title>AnalisaC — simulador de análise léxica, sintática e semântica para MiniC</title>
+  <meta name="description" content="Software educacional de compiladores: análises léxica, sintática (LL(1) e SLR(1)) e semântica, passo a passo, de programas MiniC (subconjunto de C).">
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
   <header class="topo">
     <div class="identidade">
       <h1 class="marca">Analisa<b>C</b></h1>
-      <p class="subtitulo">Simulador educacional das análises sintáticas LL(1) e SLR(1)</p>
+      <p class="subtitulo">Simulador educacional das análises léxica, sintática (LL(1) e SLR(1)) e semântica</p>
     </div>
     <p class="linguagem" id="linguagem">
       <span class="rotulo">Linguagem analisada</span>
@@ -55,7 +55,7 @@
         <h2 id="titulo-resultado">Resultado</h2>
       </div>
       <div id="resultado" role="status" aria-live="polite" aria-busy="false">
-        <p class="vazio">Escolha um exemplo ou escreva um programa e clique em <strong>Analisar código</strong>. Os tokens, a árvore sintática e os erros aparecerão aqui.</p>
+        <p class="vazio">Escolha um exemplo ou escreva um programa e clique em <strong>Analisar código</strong>. Os tokens, a árvore sintática, a tabela de símbolos e os erros aparecerão aqui.</p>
       </div>
 
       <details class="ajuda" id="ajuda">
@@ -73,16 +73,26 @@
         <p>Em <code>10 + 5 * 2</code>, a multiplicação aparece <em>abaixo</em> da adição na árvore, porque tem precedência maior e é calculada primeiro. Em <code>20 - 5 - 3</code>, a primeira subtração fica abaixo da segunda: operadores iguais associam à esquerda.</p>
         <p>O AnalisaC analisa o programa com duas técnicas, <strong>LL(1)</strong> (descendente) e <strong>SLR(1)</strong> (ascendente), e mostra a pilha de cada uma passo a passo. Se houver erro léxico, a análise sintática não é executada: corrija-o primeiro.</p>
       </details>
+
+      <details class="ajuda" id="ajuda-semantica">
+        <summary>O que o analisador semântico faz?</summary>
+        <p>O <strong>analisador semântico</strong> é a terceira fase. O scanner reconhece as palavras, o parser entende como elas formam frases, e a análise semântica verifica se as frases <strong>fazem sentido</strong>. Em <code>total = x + 5;</code> a frase é gramaticalmente correta, mas não faz sentido se <code>total</code> nunca foi declarada.</p>
+        <p>Ele percorre a AST e monta a <strong>tabela de símbolos</strong>: cada nome declarado, com tipo, escopo, linha e coluna. Um <strong>escopo</strong> é a região onde um nome é visível: o programa (global), a função <code>main</code> e cada bloco entre chaves. Um nome declarado num bloco interno <strong>sombreia</strong> (esconde) o de mesmo nome de fora.</p>
+        <p>O AnalisaC distingue três tipos de erro, sempre com o nome escrito no selo: <strong>Aa Erro léxico</strong> (caractere ou palavra inválida), <strong>{ } Erro sintático</strong> (tokens em ordem que a gramática não aceita) e <strong>x:T Erro semântico</strong> (frase correta, mas sem sentido). Também há <strong>⚠ alertas semânticos</strong>, que não impedem o programa, mas apontam algo suspeito.</p>
+        <p>Com erro léxico ou sintático, a análise semântica não é executada: sem a árvore completa, ela apontaria erros que não existem.</p>
+      </details>
     </section>
 
     <section class="painel painel-analise" id="analise-lexica" aria-labelledby="titulo-analise" hidden></section>
 
     <section class="painel painel-analise" id="analise-sintatica" aria-labelledby="titulo-sintatica" hidden></section>
+
+    <section class="painel painel-analise" id="analise-semantica" aria-labelledby="titulo-semantica" hidden></section>
   </main>
 
   <footer class="rodape">
     <span>Servidor: <span id="selo-servidor" class="selo">consultando…</span></span>
-    <span>Etapa 4 — análises léxica e sintática (LL(1) e SLR(1)). A análise semântica chega na etapa 5.</span>
+    <span>Etapa 5 — análises léxica, sintática (LL(1) e SLR(1)) e semântica (tabela de símbolos, escopos e tipos).</span>
   </footer>
 
   <script type="module" src="js/main.js"></script>

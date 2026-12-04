@@ -1,6 +1,6 @@
 {
   "name": "analisac-e2e",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Testes de ponta a ponta do AnalisaC, executados contra o Docker Compose em execução",
   "type": "module",
   "private": true,
@@ -10,7 +10,8 @@
     "test:ia-parada": "playwright test --grep @ia-parada",
     "test:backend-parado": "playwright test --grep @backend-parado",
     "capturar": "node capturar.js",
-    "capturar:ia": "node capturar-ia.js"
+    "capturar:ia": "node capturar-ia.js",
+    "capturar:semantico": "node capturar-semantico.js"
   },
   "engines": {
     "node": ">=20"

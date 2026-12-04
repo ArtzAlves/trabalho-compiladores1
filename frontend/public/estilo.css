@@ -523,3 +523,108 @@ tr.passo-erro td { background: var(--vinho-claro); }
 tr.passo-atual-linha td { background: #ffe08a; font-weight: bold; }
 tr.passo-futuro td { color: var(--cinza); }
 .tabela-passos tbody tr { cursor: pointer; }
+
+/* ------------------------------------------------------------------ */
+/* Etapa 5: análise semântica (diagnósticos, tabela de símbolos, modo  */
+/* guiado) e selos que distinguem erro léxico, sintático e semântico   */
+/* ------------------------------------------------------------------ */
+:root {
+  --azul: #1f4f7a;
+  --azul-claro: #e3edf6;
+}
+
+/* Selo da fase: símbolo + nome escritos; a cor é só reforço */
+.selo-fase {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 6px;
+  padding: 1px 8px 1px 4px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: #fff;
+  vertical-align: middle;
+}
+.selo-fase-icone {
+  display: inline-block;
+  min-width: 2.1em;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  text-align: center;
+  color: #fff;
+  background: currentColor;
+}
+.selo-fase-icone { color: #fff; }
+.fase-lexico { color: var(--ambar); }
+.fase-lexico .selo-fase-icone { background: var(--ambar); }
+.fase-sintatico { color: var(--vinho); }
+.fase-sintatico .selo-fase-icone { background: var(--vinho); }
+.fase-semantico { color: var(--azul); }
+.fase-semantico .selo-fase-icone { background: var(--azul); }
+.fase-semantico.gravidade-alerta { color: var(--ambar); border-style: dashed; }
+.fase-semantico.gravidade-alerta .selo-fase-icone { background: var(--ambar); }
+.aviso > .selo-fase { margin-bottom: 4px; }
+.diagnostico-cabeca { margin: 0 0 2px; }
+
+.aviso-semantico-ok { border-color: var(--verde); }
+.aviso-semantico-ok .aviso-titulo { color: var(--verde); }
+.aviso-semantico-alertas { border-color: var(--ambar); }
+.aviso-semantico-alertas .aviso-titulo { color: var(--ambar); }
+.aviso-semantico-erros { border-color: var(--azul); }
+.aviso-semantico-erros .aviso-titulo { color: var(--azul); }
+.aviso-semantico-nao-executada { border-color: var(--cinza); border-style: dashed; }
+.aviso-semantico-nao-executada .aviso-titulo { color: var(--cinza); }
+
+#analise-semantica > section, #analise-semantica > .semantico-colunas { margin-top: 22px; }
+.semantico-colunas { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+#analise-semantica [hidden] { display: none !important; }
+.semantico-esquerda > section + section { margin-top: 22px; }
+.semantico-direita { position: sticky; top: 10px; display: flex; flex-direction: column; gap: 10px; }
+
+.lista-diagnosticos { margin: 0; padding-left: 1.4em; }
+.diagnostico { margin-bottom: 14px; padding: 8px 10px; border: 1px solid var(--linha); border-left: 4px solid var(--azul); border-radius: 6px; background: #fff; }
+.diagnostico-alerta { border-left-color: var(--ambar); }
+.diagnostico.selecionado { box-shadow: 0 0 0 2px var(--azul); }
+.diagnostico .sugestao { font-weight: 600; }
+.acoes-diagnostico { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.acoes-diagnostico button.link, .detalhe-semantico button.link { min-height: 32px; }
+
+.escopo-grupo { margin: 12px 0 0; padding-left: 10px; border-left: 3px solid var(--azul-claro); }
+.escopo-titulo { margin: 0 0 4px; font-family: var(--sans); font-size: 0.9rem; }
+.escopo-info { color: var(--cinza); font-weight: normal; }
+.tabela-simbolos-escopo { font-size: 0.84rem; }
+.tabela-simbolos-escopo th { white-space: nowrap; }
+.tabela-simbolos-escopo td.mono { font-family: var(--mono); font-size: 0.82rem; }
+.tabela-simbolos-escopo tbody tr.atual td { background: #fff3c4; }
+.tabela-simbolos-escopo tbody tr.atual td:first-child { box-shadow: inset 4px 0 0 var(--azul); }
+.nome-simbolo { font-family: var(--mono); font-size: 0.9rem; }
+.tabela-texto { max-height: 320px; }
+
+/* Destaques no código: cada tipo tem cor e também traço diferentes */
+mark.trecho-declaracao { background: var(--azul-claro); color: inherit; border-bottom: 2px solid var(--azul); }
+mark.trecho-uso { background: var(--verde-claro); color: inherit; border-bottom: 2px dotted var(--verde); }
+mark.trecho-relacionado { background: var(--ambar-claro); color: inherit; border-bottom: 2px dashed var(--ambar); }
+mark.trecho-erro { background: none; color: inherit; text-decoration: underline wavy var(--azul); text-underline-offset: 3px; }
+mark.trecho-alerta { background: none; color: inherit; text-decoration: underline dotted var(--ambar); text-underline-offset: 3px; text-decoration-thickness: 2px; }
+.margem-erro { color: var(--azul); font-weight: bold; }
+.margem-alerta { color: var(--ambar); font-weight: bold; }
+.legenda-destaques { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; font-family: var(--sans); font-size: 0.8rem; color: var(--cinza); }
+.legenda-destaques mark { font-family: var(--mono); padding: 0 2px; }
+
+/* Modo guiado: pilha de escopos */
+.pilha-escopos { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.escopo-na-pilha { padding: 6px 10px; border: 1px solid var(--linha); border-radius: 4px; background: var(--papel); font-size: 0.9rem; overflow-wrap: anywhere; }
+.escopo-na-pilha.no-topo { border-color: var(--azul); background: var(--azul-claro); }
+.simbolos-da-pilha { font-family: var(--mono); font-size: 0.84rem; }
+
+@media (max-width: 860px) {
+  .semantico-colunas { grid-template-columns: minmax(0, 1fr); }
+  .semantico-direita { position: static; }
+  .escopo-grupo { margin-left: 0 !important; }
+}

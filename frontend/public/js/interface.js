@@ -6,6 +6,8 @@ import { validarCodigo, contarTexto } from "./validacao.js";
 import { enviarCodigo, verificarServidor, buscarGramatica, explicarComIA, MENSAGEM_INESPERADA } from "./api.js";
 import { mostrarLexico } from "./lexico.js";
 import { mostrarSintatico } from "./sintatico.js";
+import { mostrarSemantico } from "./semantico.js";
+import { seloDaFase } from "./fases.js";
 
 const TITULOS = {
   sucesso: "Análise léxica concluída",
@@ -41,10 +43,12 @@ export function iniciar({
   const selo = $("selo-servidor");
   const secaoAnalise = $("analise-lexica");
   const secaoSintatica = $("analise-sintatica");
+  const secaoSemantica = $("analise-semantica");
 
   let enviando = false;
   let analise = null; // controle da seção de análise léxica em exibição
   let sintatica = null; // controle da seção de análise sintática em exibição
+  let semantica = null; // controle da seção de análise semântica em exibição
 
   function criar(tag, classe, texto) {
     const elemento = documento.createElement(tag);
@@ -78,7 +82,9 @@ export function iniciar({
     const lista = criar("ol");
     erros.forEach((erro, k) => {
       const item = criar("li");
-      item.append(criar("p", "erro-mensagem", erro.mensagem));
+      const cabeca = criar("p", "diagnostico-cabeca");
+      cabeca.append(seloDaFase(documento, "lexico"));
+      item.append(cabeca, criar("p", "erro-mensagem", erro.mensagem));
       if (erro.dica) item.append(criar("p", "erro-dica", `Dica: ${erro.dica}`));
       const ver = criar("button", "link", "Ver no código");
       ver.type = "button";
@@ -112,8 +118,10 @@ export function iniciar({
     if (tipoConhecido === "sucesso") resultado.dataset.lexico = comErros ? "erros" : "ok";
     else delete resultado.dataset.lexico;
     delete resultado.dataset.sintatico;
+    delete resultado.dataset.semantico;
 
     const caixa = criar("div", `aviso aviso-${comErros ? "lexico" : tipoConhecido}`);
+    if (comErros) caixa.append(seloDaFase(documento, "lexico"));
     caixa.append(criar("p", "aviso-titulo", comErros ? TITULO_ERROS_LEXICOS : TITULOS[tipoConhecido]));
     caixa.append(criar("p", "aviso-mensagem", mensagem || MENSAGEM_INESPERADA));
 
@@ -136,6 +144,30 @@ export function iniciar({
     }
     resultado.append(caixa);
     if (tipoConhecido === "sucesso" && dados?.sintatico) resultado.append(resumoSintatico(dados.sintatico));
+    if (tipoConhecido === "sucesso" && dados?.semantico) resultado.append(resumoSemantico(dados.semantico));
+  }
+
+  // Terceira caixa do resultado: situação da análise semântica (etapa 5)
+  function resumoSemantico(semantico) {
+    const { erros, alertas, simbolos } = semantico.resumo;
+    const situacao = !semantico.executado ? "nao-executada" : !semantico.sucesso ? "erros" : alertas ? "alertas" : "ok";
+    resultado.dataset.semantico = situacao;
+    const caixa = criar("div", `aviso aviso-semantico-${situacao}`);
+    const contaAlertas = `${alertas} ${alertas === 1 ? "alerta" : "alertas"}`;
+    const textos = {
+      "nao-executada": ["Análise semântica não executada", semantico.motivo],
+      ok: ["Análise semântica concluída", `O programa faz sentido: nenhum erro semântico. Tabela de símbolos com ${simbolos} ${simbolos === 1 ? "símbolo" : "símbolos"}.`],
+      alertas: ["Análise semântica concluída, com alertas", `Nenhum erro semântico; ${contaAlertas}. Tabela de símbolos com ${simbolos} ${simbolos === 1 ? "símbolo" : "símbolos"}.`],
+      erros: ["Erros semânticos encontrados", `${erros} ${erros === 1 ? "erro semântico" : "erros semânticos"}${alertas ? ` e ${contaAlertas}` : ""}. O primeiro: ${semantico.erros[0]?.mensagem ?? ""}`],
+    };
+    if (situacao === "erros") caixa.append(seloDaFase(documento, "semantico"));
+    caixa.append(criar("p", "aviso-titulo", textos[situacao][0]), criar("p", "aviso-mensagem", textos[situacao][1]));
+    if (situacao !== "nao-executada" && secaoSemantica) {
+      const link = criar("a", "link", situacao === "erros" ? "Ver os erros semânticos" : "Ver a tabela de símbolos");
+      link.href = "#analise-semantica";
+      caixa.append(link);
+    }
+    return caixa;
   }
 
   // Segunda caixa do resultado: situação da análise sintática (etapa 4), separada da léxica
@@ -144,6 +176,7 @@ export function iniciar({
     const situacao = !sintatico.executado ? "nao-executada" : sintatico.sucesso ? "ok" : "erros";
     resultado.dataset.sintatico = situacao;
     const caixa = criar("div", `aviso aviso-sintatico-${situacao}`);
+    if (situacao === "erros") caixa.append(seloDaFase(documento, "sintatico"));
     const textos = {
       "nao-executada": ["Análise sintática não executada", sintatico.motivo],
       ok: ["Análise sintática concluída", "O programa segue a gramática do MiniC: a árvore sintática abstrata (AST) foi construída."],
@@ -174,6 +207,28 @@ export function iniciar({
       secaoSintatica.hidden = true;
       secaoSintatica.replaceChildren();
     }
+    semantica?.encerrar();
+    semantica = null;
+    if (!secaoSemantica) return;
+    if (resposta.tipo === "sucesso" && resposta.resultado?.semantico) {
+      const irParaNoDaAst = sintatica?.selecionarNo ? (alvo) => sintatica?.selecionarNo(alvo) : undefined;
+      semantica = mostrarSemantico({ documento, destino: secaoSemantica, dados: resposta.resultado, codigo, explicar, relogio, irParaNoDaAst });
+    } else {
+      secaoSemantica.hidden = true;
+      secaoSemantica.replaceChildren();
+    }
+  }
+
+  // Etapa 5, "logs visíveis": um resumo de cada análise no console do navegador
+  // (F12), em texto que pode ser copiado para pedir ajuda.
+  function registrarNoConsole(resposta) {
+    const r = resposta?.resultado;
+    if (!r || typeof console === "undefined" || !console.info || documento.defaultView?.navigator?.userAgent?.includes("jsdom")) return;
+    const sem = r.semantico;
+    console.info(
+      `[AnalisaC] léxico: ${r.sucesso ? "ok" : `${r.resumo?.erros} erro(s)`} | sintático: ${!r.sintatico?.executado ? "não executado" : r.sintatico.sucesso ? "ok" : `${r.sintatico.erros.length} erro(s)`} | semântico: ${!sem?.executado ? "não executado" : `${sem.erros.length} erro(s), ${sem.alertas.length} alerta(s)`}`,
+      sem?.executado ? { diagnosticos: [...sem.erros, ...sem.alertas].map((d) => `${d.regra} (${d.linha}:${d.coluna}) ${d.mensagem}`), tabelaSimbolos: sem.tabelaSimbolos.map((s) => `${s.escopo} › ${s.nome}: ${s.tipo} (${s.linha}:${s.coluna})`) } : "",
+    );
   }
 
   function definirEnviando(valor) {
@@ -200,6 +255,7 @@ export function iniciar({
     definirEnviando(true);
     try {
       const resposta = await enviar(codigo);
+      registrarNoConsole(resposta);
       mostrarAnalise(resposta, codigo);
       mostrar(resposta);
     } catch {
@@ -266,5 +322,5 @@ export function iniciar({
       selo.className = `selo ${ok ? "ok" : "erro"}`;
     });
 
-  return { analisar, carregarExemplo, verificacao, analise: () => analise, sintatica: () => sintatica };
+  return { analisar, carregarExemplo, verificacao, analise: () => analise, sintatica: () => sintatica, semantica: () => semantica };
 }

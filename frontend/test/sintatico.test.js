@@ -253,7 +253,8 @@ describe("erros sintáticos na tela", () => {
     assert.strictEqual(ui.resultado.dataset.lexico, "ok");
     assert.strictEqual(ui.resultado.dataset.sintatico, "erros");
     const titulos = [...ui.resultado.querySelectorAll(".aviso-titulo")].map((e) => e.textContent);
-    assert.deepStrictEqual(titulos, ["Análise léxica concluída", "Erros sintáticos encontrados"]);
+    // Etapa 5: a terceira caixa informa que a semântica não rodou por causa do erro sintático
+    assert.deepStrictEqual(titulos, ["Análise léxica concluída", "Erros sintáticos encontrados", "Análise semântica não executada"]);
     assert.strictEqual(ui.resultado.querySelector(".erros-lexicos"), null);
     assert.strictEqual(ui.resultado.querySelector("a.link").getAttribute("href"), "#analise-sintatica");
   });

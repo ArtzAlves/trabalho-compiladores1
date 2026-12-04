@@ -2,7 +2,8 @@
 // Todos usam construções do subconjunto MiniC (ver docs/minic.md), exceto os
 // marcados com comErros, que contêm erros de propósito para demonstrar a
 // detecção de erros léxicos (etapa 3) e sintáticos (etapa 4). Com erro léxico,
-// o parser não é executado: o exemplo "com-erros" mostra isso.
+// o parser não é executado: o exemplo "com-erros" mostra isso. Os marcados com
+// comErrosSemanticos (etapa 5) seguem a gramática, mas violam regras semânticas.
 export const EXEMPLOS = [
   {
     id: "declaracao",
@@ -89,6 +90,52 @@ export const EXEMPLOS = [
         conceito = 'A';
     } else {
         conceito = 'R';
+    }
+    return 0;
+}`,
+  },
+  {
+    id: "escopos",
+    titulo: "Escopos e sombreamento",
+    demonstra:
+      "Análise semântica: blocos aninhados criam escopos; o x declarado no bloco interno sombreia (esconde) o x de main. Veja a tabela de símbolos por escopo e o passo a passo com a pilha de escopos.",
+    codigo: `int main() {
+    int x = 10;
+    float media = 0.0;
+    {
+        float y = 2.5;
+        int x = 20;
+        media = y * x;
+    }
+    while (x > 0) {
+        int dobro = x * 2;
+        x = x - dobro;
+    }
+    if (media >= 7.0) {
+        x = 1;
+    }
+    return 0;
+}`,
+  },
+  {
+    id: "erros-semanticos",
+    titulo: "Erros semânticos intencionais",
+    comErrosSemanticos: true,
+    demonstra:
+      "Programa correto pela gramática, mas sem sentido: variável não declarada, variável usada fora do bloco onde foi declarada, redeclaração, float guardado em int, condição que não é comparação e return de float. Cada erro vem com a regra violada e uma sugestão de correção.",
+    codigo: `int main() {
+    int x = 10;
+    total = x + 5;
+    {
+        int y = 1;
+        y = y + x;
+    }
+    y = 2;
+    int x = 3;
+    float media = 7.5;
+    x = media / 2;
+    if (x) {
+        return media;
     }
     return 0;
 }`,

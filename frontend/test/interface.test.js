@@ -409,8 +409,8 @@ describe("validações e mensagens de erro", () => {
     await ui.clicarAnalisar();
     ui.digitar("int x;");
     await ui.clicarAnalisar();
-    // Etapa 4: o resultado tem duas caixas, a da análise léxica e a da sintática
-    assert.strictEqual(ui.resultado.querySelectorAll(".aviso").length, 2);
+    // Etapa 4: duas caixas (léxica e sintática); etapa 5: mais a da análise semântica
+    assert.strictEqual(ui.resultado.querySelectorAll(".aviso").length, 3);
     assert.strictEqual(ui.resultado.querySelectorAll(".aviso-entrada").length, 0);
     assert.strictEqual(ui.resultado.dataset.tipo, "sucesso");
   });
