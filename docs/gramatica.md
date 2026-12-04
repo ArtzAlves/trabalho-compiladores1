@@ -244,7 +244,7 @@ A análise para quando o erro é no fim do código. **Quando há erro, a AST nã
 
 ## 5. Limitações conhecidas
 
-- **Não há análise semântica** (etapa 5): `x = 1;` sem declarar `x`, redeclarações e tipos incompatíveis passam sem aviso.
+- O parser verifica só a estrutura: `x = 1;` sem declarar `x`, redeclarações e tipos incompatíveis passam pela análise sintática e são verificados depois, pela análise semântica (etapa 5, [`semantica.md`](semantica.md)).
 - O parser SLR(1) não se recupera de erros: relata só o primeiro, e a lista de erros da resposta é a do LL(1).
 - A recuperação em modo pânico pode deixar de relatar um segundo erro que esteja no trecho descartado ou logo depois do primeiro.
 - O passo a passo só é enviado para programas de até 400 tokens; acima disso, a interface mostra a AST e avisa.

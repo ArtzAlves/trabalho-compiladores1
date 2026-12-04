@@ -1,6 +1,6 @@
 # Tutorial: primeiros passos com o AnalisaC
 
-Este tutorial é para estudantes de Compiladores. Em cerca de 30 minutos, você vai ver como o analisador léxico (*scanner*) lê um programa e como o analisador sintático (*parser*) organiza os tokens numa árvore. As seções 1 a 5 tratam da análise léxica, e as seções 6 a 9, da sintática. Não é preciso instalar nada além do que está no [README](../README.md#6-subindo-acessando-e-derrubando-o-projeto): com a aplicação no ar, abra **http://localhost:8090**.
+Este tutorial é para estudantes de Compiladores. Em cerca de 30 minutos, você vai ver como o analisador léxico (*scanner*) lê um programa e como o analisador sintático (*parser*) organiza os tokens numa árvore. As seções 1 a 5 tratam da análise léxica, as seções 6 a 9, da sintática, e as seções 10 a 12, da semântica. Não é preciso instalar nada além do que está no [README](../README.md#6-subindo-acessando-e-derrubando-o-projeto): com a aplicação no ar, abra **http://localhost:8090**.
 
 ## 1. Três palavras antes de começar
 
@@ -117,12 +117,46 @@ Escreva cada trecho dentro de `int main() { ... return 0; }`, tente prever o res
 | 4 | `if (x > 0) x = 1;` | É C válido. Por que é erro aqui? | No MiniC, o corpo de `if` precisa estar entre chaves. A dica do erro diz isso. |
 | 5 | `x = 1 + * 2;` | O que o analisador esperava no lugar do `*`? | Um identificador, uma constante ou `(`: depois de `+` vem um operando. |
 | 6 | `int while;` | Por que o scanner não reclamou? | Para o scanner, `int` e `while` são tokens válidos. Quem sabe que depois do tipo vem um nome é a gramática. |
-| 7 | `y = 1;` sem declarar `y` | Há erro? | Não, nem léxico nem sintático: a estrutura está certa. Variável não declarada é erro **semântico**, assunto da etapa 5. |
+| 7 | `y = 1;` sem declarar `y` | Há erro? | Não, nem léxico nem sintático: a estrutura está certa. Variável não declarada é erro **semântico**: veja a seção *Análise semântica*, que aponta *Identificador não declarado* com a sugestão `int y;`. |
 | 8 | `if (a < b < c) { }` | Onde é o erro? | No segundo `<`: a gramática aceita no máximo um operador relacional por expressão. |
 
-## 10. Para ir além
+## 10. Quando a frase não faz sentido
+
+Escolha o exemplo **Escopos e sombreamento** e clique em **Analisar código**. Role até **Análise semântica do código enviado**.
+
+1. Na **Tabela de símbolos**, há uma tabela por escopo: o global (só com `main`), o da função `main` e um para cada bloco `{ }`. Clique no `x` do *bloco (linha 4)*: no código, a declaração fica em azul e a leitura (`media = y * x;`) em verde. A observação diz que ele **sombreia** o `x` de `main`.
+2. Clique agora no `x` de `main`: as leituras marcadas são outras. Dentro do bloco, o nome `x` se refere à variável de dentro; fora, à de fora.
+3. No **Passo a passo da análise semântica**, clique em **Próximo ▶** várias vezes. Veja a **pilha de escopos** crescer ao entrar num bloco e diminuir ao sair, e cada nome ser procurado do topo para a base.
+
+## 11. Provoque erros semânticos
+
+Escolha **Erros semânticos intencionais** e analise. Note que não há erro léxico nem sintático: as três caixas do **Resultado** dizem isso com selos diferentes (**Aa**, **{ }**, **x:T**).
+
+| Linha | O que tem de errado | Erro ou alerta? |
+| --- | --- | --- |
+| 3 | `total` nunca foi declarada | erro: o C recusaria |
+| 8 | `y` foi declarada dentro de um bloco que já terminou | erro |
+| 9 | `x` declarada duas vezes no mesmo escopo | erro |
+| 11 | um `float` guardado num `int` | alerta: o C aceita, mas descarta a fração |
+| 12 | `if (x)` sem comparação | alerta: o C aceita (zero é falso) |
+| 13 | `return` de um `float` em `main`, que devolve `int` | alerta |
+
+Em cada cartão, leia a **Regra violada** e o **Como corrigir**, e use **Ver nó na AST** para ver de qual nó da árvore o problema veio.
+
+## 12. Exercícios de análise semântica
+
+| # | Escreva (dentro de `main`) | Pergunta | Resposta esperada |
+| --- | --- | --- | --- |
+| 1 | `int soma = 0;` `somma = 1;` | Que sugestão aparece? | *Você quis dizer 'soma'?* |
+| 2 | `x = 1;` `int x;` | O que a mensagem diz da declaração? | Que ela existe, mas vem **depois** do uso, e sugere movê-la. |
+| 3 | `int x = 1;` `{ int x = x + 1; }` | Qual `x` está à direita do `=`? | O **novo** `x`, que ainda não tem valor (regra do C): alerta de variável sem valor. |
+| 4 | `int a = 7;` `int b = a / 0;` | Erro ou alerta? | Erro: divisão inteira pela constante 0. |
+| 5 | `int a;` `a = 2;` | Por que há um alerta se `a` recebeu valor? | Porque `a` nunca é **lida**: atribuir não conta como uso. |
+
+## 13. Para ir além
 
 - A especificação completa das categorias, erros e posições está em [`docs/lexico.md`](lexico.md).
+- O analisador semântico também é comentado: [`backend/src/semantico.js`](../backend/src/semantico.js); as regras estão em [`semantica.md`](semantica.md).
 - O código do scanner é curto e comentado: [`backend/src/scanner.js`](../backend/src/scanner.js). Procure o ramo que trata identificadores e compare com o padrão da seção 1 deste tutorial.
 - A gramática completa, o formato da AST e a recuperação de erros estão em [`docs/gramatica.md`](gramatica.md).
 - Os analisadores estão em [`backend/src/parser.js`](../backend/src/parser.js), e o cálculo de FIRST, FOLLOW e das tabelas, em [`backend/src/tabelas.js`](../backend/src/tabelas.js).

@@ -13,21 +13,83 @@ Este arquivo registra as execuções relevantes dos testes automatizados durante
 | Backend — validação | `backend/test/validacao.test.js` | `node --test` | Unitário | `cd backend && npm test` |
 | Backend — processamento | `backend/test/processamento.test.js` | `node --test` | Unitário | `cd backend && npm test` |
 | Backend — `POST /api/analisar` | `backend/test/analisar.test.js` | `node --test` | Endpoints | `cd backend && npm test` |
+| Backend — analisador semântico (etapa 5) | `backend/test/semantico.test.js` | `node --test` | Unitário | `cd backend && npm test` |
 | Frontend — validação | `frontend/test/validacao.test.js` | `node --test` | Unitário | `cd frontend && npm test` |
 | Frontend — comunicação | `frontend/test/api.test.js` | `node --test` | Unitário (fetch simulado) | `cd frontend && npm test` |
 | Frontend — exemplos | `frontend/test/exemplos.test.js` | `node --test` | Unitário | `cd frontend && npm test` |
 | Frontend — lógica do passo a passo (etapa 3) | `frontend/test/passos.test.js` | `node --test` | Unitário | `cd frontend && npm test` |
 | Frontend — seção de análise léxica (etapa 3) | `frontend/test/lexico.test.js` | `node --test` + jsdom | Interface | `cd frontend && npm test` |
 | Frontend — seção de análise sintática (etapa 4) | `frontend/test/sintatico.test.js` | `node --test` + jsdom | Interface | `cd frontend && npm test` |
+| Frontend — seção de análise semântica (etapa 5) | `frontend/test/semantico.test.js` | `node --test` + jsdom | Interface | `cd frontend && npm test` |
 | Frontend — interface | `frontend/test/interface.test.js` | `node --test` + jsdom | Interface | `cd frontend && npm test` |
 | Frontend ↔ backend | `frontend/test/integracao.test.js` | `node --test` | Integração (sem Docker) | `cd frontend && npm test` |
 | Navegador → nginx → backend | `e2e/testes/fluxo.spec.js` | Playwright (Chromium) | Ponta a ponta / regressão | `cd e2e && npm test` |
 | Análise léxica no navegador (etapa 3) | `e2e/testes/lexico.spec.js` | Playwright (Chromium, desktop e celular com toque) | Ponta a ponta | `cd e2e && npm test` |
 | Análise sintática no navegador (etapa 4) | `e2e/testes/sintatico.spec.js` | Playwright (Chromium, desktop e celular com toque) | Ponta a ponta | `cd e2e && npm test` |
+| Análise semântica no navegador (etapa 5) | `e2e/testes/semantico.spec.js` | Playwright (Chromium, desktop e celular) | Ponta a ponta | `cd e2e && npm test` |
 | Assistente de IA no navegador (opcional; fora da suíte padrão) | `e2e/testes/ia.spec.js` | Playwright (Chromium) | Ponta a ponta, com o modelo real e com o Ollama parado | `cd e2e && npm run test:ia` e `npm run test:ia-parada` |
 | Backend fora do ar | `e2e/testes/backend-parado.spec.js` | Playwright (Chromium) | Ponta a ponta / falha real | `cd e2e && npm run test:backend-parado` |
 | Instalação limpa | `scripts/validar.sh`, `scripts/validar.ps1` | curl / PowerShell | Implantação e ambiente | `sh scripts/validar.sh` |
 | Tudo em sequência | `scripts/testar.sh` | — | Regressão completa | `sh scripts/testar.sh` |
+
+## Execuções — etapa 5: análise semântica e tabela de símbolos (03/12/2026)
+
+Ambiente: Linux (Arch), Node.js 26, Docker Compose, Chromium do Playwright 1.63.0. Os casos de cada regra foram escritos a partir de [`semantica.md`](semantica.md) e dos casos CT-M01 a CT-M05 de [`casos-de-teste.md`](casos-de-teste.md), definidos na etapa 4; as posições esperadas (linha, coluna, nó da AST) foram conferidas à mão no código de cada caso.
+
+### 1. Analisador semântico (unitário)
+
+- `cd backend && node --test test/semantico.test.js` → primeira execução: **54 aprovados, 0 reprovados**.
+- Cobertura: programa do enunciado; exemplos válidos sem erro; `main` no escopo global; alargamentos permitidos; positivo e negativo de cada regra; sem cascata (um nome não declarado apontado uma vez, com as outras ocorrências anotadas); declaração depois do uso; uso fora do bloco; nome parecido; redeclaração; sombreamento (exemplo do enunciado); escopos de `if`/`else`/`while`; casos de borda (corpo vazio, só declarações, só constantes, 30 blocos aninhados, fim no meio de uma construção, erro léxico); campos e mensagens de todos os diagnósticos; consistência com a AST e com os tokens (cada símbolo é um nó `Declaracao` e está na posição do token identificador; cada diagnóstico aponta um nó existente; cada expressão tem anotação de tipo; a AST não é modificada); passo a passo e limite de tamanho.
+
+### 2. Mudança de decisão: erro × alerta nas conversões de tipo
+
+- **Achado:** ao preparar o registro dos casos CT-M, o CT-M04 (definido antes, na etapa 4, e citado no artigo) esperava `int x; x = 1.5;` como **aviso, não erro**, porque em C a conversão é implícita. A primeira versão do analisador dava **erro** (`TIPO_INCOMPATIVEL`), seguindo o exemplo do enunciado.
+- **Decisão (do autor):** seguir o C em todas as conversões. Erro fica para o que o C recusa (nome não declarado, redeclaração, `main` como variável) e para a divisão inteira pela constante 0; `float → int`, condição sem comparação, comparação usada como número e `return` de `float` passaram a **alertas**. Justificativa em [`semantica.md`](semantica.md#11-decisão-central-seguir-o-c).
+- **Testes afetados:** os testes das regras de tipo foram reescritos para o comportamento decidido (não para "passar"): os valores esperados mudaram de gravidade e de código de regra, e a posição, o nó e o texto da mensagem continuam conferidos. Foram acrescentados os testes CT-M01 a CT-M05 e um teste que fixa quais regras são erro.
+- **Defeito encontrado no caminho:** o teste de `1 < x < 5` falhou porque essa expressão é **erro sintático** no MiniC (a gramática só aceita uma comparação por expressão). O caso passou a usar `(1 < x) < 5`, e a explicação da regra passou a dizer isso.
+- **Resultado:** 62 testes no arquivo, todos aprovados.
+
+### 3. Endpoint, IA e logs (backend)
+
+- `analisar.test.js`: contrato com o campo novo `semantico`; erro semântico com HTTP 200 e tabela parcial; erro sintático e erro léxico não executam a semântica; campos das etapas 3 e 4 com o mesmo formato; entrada vazia; nenhum detalhe interno exposto; log de uma linha por análise, sem copiar o código; falha no log não derruba a análise.
+- **Regressão:** um teste da etapa 4 conferia a lista exata de campos da resposta e foi atualizado para incluir `semantico` (mudança de contrato documentada); o teste do texto de `proximaEtapa` ganhou a conferência de que ele agora fala da etapa 6.
+- `ia.test.js`: contexto enviado ao modelo para diagnóstico semântico e para símbolo; índice inexistente; instrução de sistema atualizada.
+- **Total do backend:** `cd backend && npm test` → **343 aprovados, 0 reprovados**.
+
+### 4. Interface (jsdom)
+
+- `frontend/test/semantico.test.js` (23 testes): tabela por escopo com os atributos; seleção de símbolo com destaque de declaração, leituras e atribuições; formato em texto igual ao do enunciado; JSON; diagnósticos com selo, regra violada, correção e nó da AST; sublinhados e marcas na margem; *Ver no código*; *Ver nó na AST*; tipo calculado e símbolo criado no detalhe do nó da AST; alertas; botões da IA; selos das três fases; erro léxico e sintático sem semântica; modo guiado (pilha, botões, reprodução automática com relógio falso); exemplos; programa de 150 declarações; texto do servidor nunca vira HTML; tokens e AST preservados; nova análise substitui a anterior.
+- **Falhas na primeira execução e correções:** (a) dois testes de regressão das etapas 3/4 contavam **duas** caixas no painel de resultado, que agora tem três (léxica, sintática e semântica) — valores esperados atualizados, mudança documentada; (b) o teste de destaque de símbolo não encontrava o uso de `y`, porque a atribuição inteira era marcada por cima — defeito do código: o destaque de "recebe valor" passou a marcar só o nome de destino; (c) o primeiro *Próximo* do modo guiado pulava o passo 1 — defeito corrigido (nenhum passo é exibido até o primeiro clique); (d) o resultado de erro sintático não tinha o selo da fase — acrescentado; (e) os dois exemplos novos não terminavam em `return 0;`, como exige o teste de exemplos da etapa 2 — os exemplos foram ajustados, o teste não.
+- **Total do frontend:** `cd frontend && npm test` → **233 aprovados, 0 reprovados**.
+
+### 5. Ponta a ponta (Playwright)
+
+- `e2e/testes/semantico.spec.js` (8 testes): fluxo completo até a tabela de símbolos; seleção de símbolo; erro semântico com mensagem, regra, correção e destaque; ir do diagnóstico ao nó da AST; selos das três fases; exemplo de erros semânticos (3 erros e 3 alertas); modo guiado com a pilha de escopos; celular em 375 px sem rolagem horizontal.
+- **Primeira execução:** 4 reprovados por seletor ambíguo (a legenda de cores do código também usa `mark`); os seletores passaram a mirar o código analisado. Nenhum defeito da aplicação.
+- **Defeito visto na inspeção visual no navegador:** a pilha de escopos mostrava o nome do escopo do topo e os símbolos em pontas opostas, porque a classe `topo` colidia com a do cabeçalho da página; renomeada para `no-topo`. Também: o passo a passo ficava longe do código destacado e passou para a coluna da esquerda, ao lado do código fixo.
+- **Assistente de IA:** `npm run test:ia` → 3 aprovados; teste novo da semântica com o modelo real (explica um erro semântico e um símbolo) → aprovado (1,3 min); `npm run test:ia-parada` → 1 aprovado.
+- **Qualidade da resposta (leitura, sem medida):** na primeira tentativa de explicar o `x` interno sombreado, o modelo disse que ele também era visível em `main`. O contexto ganhou um fato calculado pelo analisador ("região onde ESTE símbolo é visível... fora dela, o nome x se refere a OUTRA variável"), e a resposta seguinte ficou correta.
+
+### 6. Bateria completa e instalação limpa
+
+- `sh scripts/validar.sh` → **OK: instalação limpa validada** (21 verificações, 3 novas da etapa 5: tabela de símbolos, erro semântico localizado e semântica não executada com erro sintático). O `validar.ps1` recebeu as mesmas 3 verificações, mas não foi executado no Windows nesta etapa.
+- `sh scripts/testar.sh` → **343 + 233 + 57 + 1 = 634 aprovados, 0 reprovados**.
+- Fora da suíte padrão: 4 testes de IA com o modelo real e 1 com o Ollama parado, todos aprovados.
+
+### Situação dos casos CT-M
+
+| Caso | Esperado (definido na etapa 4) | Observado | Status |
+| --- | --- | --- | --- |
+| CT-M01 | erro: `x` não declarado, linha 2 | `IDENTIFICADOR_NAO_DECLARADO`, linha 2 | ✅ |
+| CT-M02 | erro: `x` já declarado na linha 2 | `REDECLARACAO`, relacionado: linha 2 | ✅ |
+| CT-M03 | erro: `y` não declarado neste escopo | `IDENTIFICADOR_NAO_DECLARADO`, com a explicação do bloco do `if` | ✅ |
+| CT-M04 | **aviso**, não erro | alerta `CONVERSAO_COM_PERDA`, `sucesso: true` | ✅ |
+| CT-M05 | tabela com `idade` (int), `altura` (float), `inicial` (char) e as linhas | idem, linhas 2, 3 e 4 | ✅ |
+
+### Não executado
+
+- Teste em Windows e em aparelhos reais (só emulação de celular no Chromium).
+- Avaliação com estudantes (etapa 7).
 
 ## Execuções — etapa 4, recursos opcionais da interface: controles do passo a passo e árvore de derivação (16/11/2026)
 

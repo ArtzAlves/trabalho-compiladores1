@@ -1,6 +1,6 @@
 # AnalisaC
 
-**Simulador web das análises sintáticas LL(1) e SLR(1) para o MiniC, um subconjunto da linguagem C.**
+**Simulador web das análises léxica, sintática (LL(1) e SLR(1)) e semântica para o MiniC, um subconjunto da linguagem C.**
 
 Projeto da disciplina de Compiladores — Ciência da Computação, Universidade Federal de Jataí (UFJ).
 Autor: **Arthur Alves Silva**.
@@ -12,13 +12,17 @@ Autor: **Arthur Alves Silva**.
 | 3. Análise léxica (scanner) | ✅ concluída |
 | 4. Análise sintática LL(1) e SLR(1) e árvore sintática abstrata (AST) | ✅ concluída |
 | 4 (opcional). Explicações didáticas com IA (Ollama e Llama 3.2) | ✅ concluída |
-| Próxima: análise semântica e tabela de símbolos (etapa 5) | a fazer |
+| 5. Análise semântica e tabela de símbolos | ✅ concluída |
+| 5 (opcional). Logs visíveis e IA explicando erros semânticos e símbolos | ✅ concluída |
+| Próxima: representação semântica (árvore anotada) e experiência didática ampliada (etapa 6) | a fazer |
 
 ![Análise léxica do exemplo "Laço de repetição": passo a passo no operador <=, destacado no código e na tabela de tokens](docs/interface.png)
 
-> **O que a versão atual faz:** recebe um programa (digitado, colado ou escolhido entre os exemplos), valida a entrada e executa no backend a **análise léxica** e a **análise sintática**. A tela mostra os tokens numa tabela, um passo a passo do scanner, a **árvore sintática abstrata (AST)** navegável e ligada ao código, o passo a passo das técnicas **LL(1)** e **SLR(1)** e os erros léxicos e sintáticos em painéis separados, cada um com mensagem, localização e dica. **Ainda não há análise semântica**: usar uma variável não declarada, por exemplo, não gera aviso.
+> **O que a versão atual faz:** recebe um programa (digitado, colado ou escolhido entre os exemplos), valida a entrada e executa no backend a **análise léxica** e a **análise sintática**. A tela mostra os tokens numa tabela, um passo a passo do scanner, a **árvore sintática abstrata (AST)** navegável e ligada ao código, o passo a passo das técnicas **LL(1)** e **SLR(1)** os erros léxicos e sintáticos em painéis separados, cada um com mensagem, localização e dica, e — na etapa 5 — a **análise semântica**: a **tabela de símbolos** organizada por escopo e ligada ao código e à AST, os **erros e alertas semânticos** com a regra violada e uma sugestão de correção, e o passo a passo do percurso da AST com a pilha de escopos. Cada tipo de erro tem um selo escrito: **Aa Erro léxico**, **{ } Erro sintático**, **x:T Erro semântico**.
 
 ![Análise sintática: AST com o nó da multiplicação selecionado e o trecho 5 * 2 destacado no código](docs/sintatico-ast.png)
+
+![Análise semântica: diagnósticos com regra violada e sugestão de correção, código com os trechos sublinhados](docs/semantico-erros.png)
 
 ---
 
@@ -34,6 +38,7 @@ Autor: **Arthur Alves Silva**.
 8. [Exemplos disponíveis](#8-exemplos-disponíveis)
 9. [Análise léxica: escopo e scanner](#9-análise-léxica-escopo-e-scanner)
 10. [Análise sintática: gramática, parser e AST](#10-análise-sintática-gramática-parser-e-ast)
+    - [10A. Análise semântica: escopo, tabela de símbolos e estratégia (etapa 5)](#10a-análise-semântica-escopo-tabela-de-símbolos-e-estratégia-etapa-5)
 11. [Comunicação entre frontend e backend](#11-comunicação-entre-frontend-e-backend)
 12. [Validações e mensagens de erro](#12-validações-e-mensagens-de-erro)
 13. [Testes automatizados](#13-testes-automatizados)
@@ -42,7 +47,7 @@ Autor: **Arthur Alves Silva**.
 16. [Problemas comuns](#16-problemas-comuns)
 17. [Assistente de IA (opcional): Ollama e Llama 3.2](#17-assistente-de-ia-opcional-ollama-e-llama-32)
 
-Para estudantes: o [**tutorial**](docs/tutorial.md) mostra, com exercícios, como usar a análise léxica e a análise sintática.
+Para estudantes: o [**tutorial**](docs/tutorial.md) mostra, com exercícios, como usar as análises léxica, sintática e semântica.
 
 ---
 
@@ -50,7 +55,7 @@ Para estudantes: o [**tutorial**](docs/tutorial.md) mostra, com exercícios, com
 
 O AnalisaC é um software educacional para a disciplina de Compiladores. O estudante informa um programa em MiniC e acompanha, passo a passo, como ele é analisado: primeiro pela análise léxica e depois pelas análises sintáticas **LL(1)** (descendente) e **SLR(1)** (ascendente), com as tabelas e a pilha de cada técnica visíveis na tela.
 
-O projeto é construído em etapas. A etapa 2 entregou a tela, a área de código, os exemplos e o envio ao servidor. A etapa 3 trouxe o scanner, que reconhece os tokens. Nesta etapa 4, o **analisador sintático** recebe esses tokens, verifica se a ordem deles segue a gramática do MiniC e constrói a AST.
+O projeto é construído em etapas. A etapa 2 entregou a tela, a área de código, os exemplos e o envio ao servidor. A etapa 3 trouxe o scanner, que reconhece os tokens. Na etapa 4, o **analisador sintático** recebeu esses tokens, passou a verificar se a ordem deles segue a gramática do MiniC e a construir a AST. Nesta etapa 5, o **analisador semântico** percorre a AST, monta a tabela de símbolos e verifica se o programa faz sentido: nomes declarados antes do uso, sem redeclaração no mesmo escopo, e tipos compatíveis seguindo as regras do C.
 
 ## 2. Linguagem escolhida
 
@@ -84,6 +89,7 @@ O AnalisaC analisa programas escritos em **MiniC**, um subconjunto **estrito** d
 | Backend | **Node.js 22** e **Express 4.21.2**. Sem banco de dados: nada precisa ser guardado. |
 | Analisador léxico | Escrito à mão em JavaScript, dentro do backend (`backend/src/scanner.js`), **sem dependências novas**. Justificativa na [seção 9](#92-como-o-scanner-foi-implementado). |
 | Analisador sintático | Dois analisadores dirigidos por tabela, **LL(1)** e **SLR(1)**, escritos à mão em JavaScript (`backend/src/parser.js`). As tabelas são calculadas a partir da gramática (`tabelas.js`). **Sem gerador de parser e sem dependências novas.** Justificativa na [seção 10](#102-estratégia-e-justificativa). |
+| Analisador semântico | Percurso da AST (*tree walk*) em passada única com pilha de escopos, escrito à mão em JavaScript (`backend/src/semantico.js`), **sem dependências novas**. Justificativa na [seção 10A](#10a-análise-semântica-escopo-tabela-de-símbolos-e-estratégia-etapa-5). |
 | Visualização da AST | Árvore em HTML (listas aninhadas recolhíveis), sem biblioteca gráfica: funciona com teclado, toque e leitores de tela. |
 | Assistente de IA (opcional) | **Ollama** executando o modelo **Llama 3.2** (3B) num terceiro contêiner. Só explica os resultados: quem analisa o código continua sendo o scanner e o parser. Detalhes na [seção 17](#17-assistente-de-ia-opcional-ollama-e-llama-32). |
 | Ambiente | **Docker** e **Docker Compose**: um comando sobe tudo. |
@@ -95,10 +101,11 @@ O AnalisaC analisa programas escritos em **MiniC**, um subconjunto **estrito** d
 Navegador ──► frontend: nginx (porta 8090) ──► /api/* ──► backend: Node.js + Express (porta 3000, rede interna)
                                                               ├─► scanner.js (análise léxica) ─► tokens
                                                               ├─► parser.js (LL(1) e SLR(1)) ─► ast.js (AST)
+                                                              ├─► semantico.js (tabela de símbolos e diagnósticos semânticos)
                                                               └─► ia.js ──► ollama (porta 11434, rede interna) ─► Llama 3.2
 ```
 
-O caminho de um programa pelo sistema, da entrada à apresentação dos resultados, está no fluxograma [`docs/fluxograma.svg`](docs/fluxograma.svg): as etapas implementadas têm borda contínua, e as da etapa 5, pontilhada.
+O caminho de um programa pelo sistema, da entrada à apresentação dos resultados, está no fluxograma [`docs/fluxograma.svg`](docs/fluxograma.svg): todas as etapas, inclusive a semântica, estão implementadas e testadas.
 
 O usuário acessa só o frontend. O navegador chama sempre caminhos relativos (`/api/analisar`), e o nginx encaminha esses pedidos ao serviço `backend` dentro da rede do Docker Compose. O nome `backend` só existe dentro dessa rede: o navegador nunca precisa conhecê-lo, e a aplicação não depende de endereços da máquina de desenvolvimento. O backend não fica exposto fora do Docker.
 
@@ -115,6 +122,7 @@ trabalho-compiladores1/
 │   │   ├── tabelas.js        # FIRST, FOLLOW, tabela LL(1), itens LR(0) e tabela SLR(1)
 │   │   ├── parser.js         # analisadores LL(1) e SLR(1), erros sintáticos e recuperação
 │   │   ├── ast.js            # árvore de derivação → árvore sintática abstrata
+│   │   ├── semantico.js      # análise semântica: escopos, tabela de símbolos, tipos e diagnósticos
 │   │   ├── ia.js             # (opcional) monta o contexto e consulta o Ollama
 │   │   └── server.js         # inicia o servidor na porta 3000
 │   ├── test/                 # testes unitários e de endpoints (node --test)
@@ -130,6 +138,8 @@ trabalho-compiladores1/
 │   │       ├── lexico.js     # seção da análise léxica: passo a passo, tabela, contagem
 │   │       ├── passos.js     # lógica do passo a passo (ordem, posições, explicações)
 │   │       ├── sintatico.js  # seção da análise sintática: erros, AST, passos e tabelas
+│   │       ├── semantico.js  # seção da análise semântica: diagnósticos, tabela de símbolos, modo guiado
+│   │       ├── fases.js      # selos que distinguem erro léxico, sintático e semântico
 │   │       ├── ia.js         # (opcional) quadro "explicar com IA"
 │   │       ├── exemplos.js   # programas de exemplo
 │   │       ├── validacao.js  # validação antes do envio
@@ -142,6 +152,7 @@ trabalho-compiladores1/
 ├── docs/
 │   ├── lexico.md             # especificação léxica do MiniC e do scanner
 │   ├── gramatica.md          # gramática (EBNF), parser, AST e erros sintáticos
+│   ├── semantica.md          # análise semântica: regras, tabela de símbolos, contrato, decisões
 │   ├── casos-de-teste.md     # casos de teste definidos antes da implementação do parser
 │   ├── proposta-etapa4.md    # decisões da etapa 4 registradas antes da implementação
 │   ├── fluxograma.svg/.png   # fluxograma do sistema
@@ -217,6 +228,8 @@ docker compose down --rmi local --remove-orphans
 | **O que o analisador sintático faz?** | Explicação curta de gramática, tokens × árvore de derivação × AST, precedência e as duas técnicas. |
 | **Análise léxica do código enviado** (largura total, aparece depois da análise) | Passo a passo do scanner, tabela de tokens, contagem por categoria e sequência de tokens. |
 | **Análise sintática do código enviado** (largura total, logo abaixo) | Situação da análise, erros sintáticos, AST, passo a passo das técnicas LL(1) e SLR(1) e, sob demanda, a gramática com as tabelas. |
+| **O que o analisador semântico faz?** | Explicação curta de análise semântica, tabela de símbolos, escopo, sombreamento e dos três tipos de erro. |
+| **Análise semântica do código enviado** (largura total, por último) | Situação, diagnósticos semânticos, passo a passo com a pilha de escopos, tabela de símbolos por escopo e o código com destaques. |
 
 ### Passo a passo do scanner
 
@@ -263,6 +276,24 @@ O painel **Resultado** passa a ter duas caixas: a da análise léxica e a da sin
 
 ![Passo a passo SLR(1) no passo 22: os pedaços já reconhecidos ficam soltos até serem reduzidos](docs/sintatico-passos-slr1.png)
 
+### Análise semântica e tabela de símbolos
+
+O painel **Resultado** passa a ter três caixas, uma por fase: léxica, sintática e semântica. A semântica diz *Análise semântica concluída*, *concluída, com alertas*, *Erros semânticos encontrados* ou *não executada* (com erro léxico ou sintático, com o motivo).
+
+| Parte | O que faz |
+| --- | --- |
+| **Diagnósticos semânticos** | Um cartão por **erro** (o C recusaria o programa) ou **alerta** (o C aceita, mas há perda de valor ou provável engano). Cada um traz o selo da fase, o título, a mensagem com linha e coluna, a **regra violada** explicada, **como corrigir** (sugestão calculada para o caso, como *"Você quis dizer 'soma'?"*) e o **nó da AST** de origem. |
+| **Ver no código** / **Ver nó na AST** | Destaca o trecho (e as outras ocorrências e o trecho relacionado), ou seleciona e abre na árvore sintática o nó que originou o diagnóstico. |
+| **Código analisado** | Fica fixo ao lado. Trechos com erro vêm sublinhados em onda e com ✖ na margem; com alerta, pontilhados e com ⚠. |
+| **Passo a passo da análise semântica** | Botões Início, Anterior, Próximo, Fim e Reproduzir. Cada passo diz o que o analisador fez (abriu um escopo, declarou, procurou um nome, conferiu tipos...), destaca o trecho e mostra a **pilha de escopos**, com o topo em cima. |
+| **Tabela de símbolos** | Uma tabela por escopo, em árvore (global → main → blocos): nome, categoria, tipo, linha, coluna, inicializado, usos e observação (sombreamento, nunca lida). Clicar num símbolo destaca a declaração, as leituras e as atribuições no código e mostra o detalhe, com o nó da AST que o criou. **Ver em texto** mostra o formato do enunciado; **Exportar tabela (JSON)**, os dados da API. |
+| **Detalhe de um nó da AST** | Passa a mostrar o **tipo calculado** pela semântica, o **símbolo criado** (em declarações) e os diagnósticos daquele nó. |
+| **Entender erro/alerta com IA**, **Explicar símbolo com IA** | Com o assistente de IA ligado (opcional), explica o diagnóstico ou o símbolo a partir dos fatos calculados pelo analisador. |
+
+![Tabela de símbolos por escopo, com o x interno selecionado: declaração, leitura e sombreamento](docs/semantico-tabela.png)
+
+![Modo guiado: passo 11, a declaração do x interno, com a pilha de escopos](docs/semantico-passos.png)
+
 ### Outros comportamentos (mantidos da etapa 2)
 
 - A página abre com o primeiro exemplo carregado.
@@ -292,8 +323,12 @@ Definidos em [`frontend/public/js/exemplos.js`](frontend/public/js/exemplos.js).
 | **Comentários e constantes** | Todas as categorias de token, `>=` e comentários `//` e `/* */`. | sem erros; 2 comentários ignorados | AST igual à do programa sem comentários |
 | **Programa com erros intencionais** | `@` (erro léxico), `if (x > )` e ponto e vírgula ausente (erros sintáticos). | 1 erro léxico | **não executada**; trocando `10 @ 2` por `10`, aparecem os 2 erros sintáticos |
 | **Erros léxicos: C fora do MiniC** | `#include`, `preço`, `007`, `++`, `&&`, `1.` e `"fim"`. | 7 erros léxicos, cada um com dica | não executada |
+| **Escopos e sombreamento** (etapa 5) | Blocos aninhados, `x` interno sombreando o de `main`, variável declarada dentro do `while`. | sem erros | sem erros; semântica sem diagnósticos, 6 símbolos em 5 escopos |
+| **Erros semânticos intencionais** (etapa 5) | Variável não declarada, variável usada fora do bloco, redeclaração, `float` guardado em `int`, `if (x)` e `return` de `float`. | sem erros | sem erros; **3 erros e 3 alertas semânticos** |
 
-Os cinco primeiros usam só construções do MiniC. Um teste automatizado garante que eles não contenham `#include`, `for`, `printf`, vetores etc.
+Resultado semântico dos exemplos válidos: nenhum erro; *Declaração e atribuição*, *Expressões aritméticas* e *Comentários e constantes* geram alertas de **variável nunca lida** (`idade`, `resultado`, `conceito`...), porque os valores são atribuídos e nunca usados.
+
+Os cinco primeiros e *Escopos e sombreamento* usam só construções do MiniC. Um teste automatizado garante que eles não contenham `#include`, `for`, `printf`, vetores etc.
 
 ![Exemplo de erros léxicos: lista de erros com dicas e destaque no código](docs/interface-erros.png)
 
@@ -386,6 +421,37 @@ Todo nó tem os campos `tipo`, `linha`, `coluna`, `linhaFim`, `colunaFim`, `regr
 ### 10.5 Erros sintáticos
 
 Cada erro informa o token **encontrado**, a lista do que era **esperado**, linha e coluna, a **regra da gramática** em análise e uma **dica**. O parser se recupera em modo pânico e relata até 20 erros por análise, sem cascata. Havendo erro, a AST não é devolvida.
+
+## 10A. Análise semântica: escopo, tabela de símbolos e estratégia (etapa 5)
+
+A documentação completa (regras implementadas e não implementadas com justificativa, atributos da tabela, contrato, exemplos, limitações e relação com a etapa 6) está em [**`docs/semantica.md`**](docs/semantica.md). Resumo:
+
+**Decisão central — seguir o C.** O MiniC é um subconjunto estrito de C, então o AnalisaC só dá **erro** para o que um compilador C também recusaria (ou que não tem significado); o que o C aceita, mas é suspeito, vira **alerta**. Essa decisão já estava registrada no caso CT-M04 (`int x; x = 1.5;` → aviso, não erro).
+
+| Regra | Gravidade | Exemplo |
+| --- | --- | --- |
+| `IDENTIFICADOR_NAO_DECLARADO` | erro | `total = x + 5;` sem declarar `total` |
+| `REDECLARACAO` (mesmo escopo) | erro | `int x; float x;` |
+| `USO_INVALIDO_DE_FUNCAO` | erro | `main = 2;` |
+| `DIVISAO_POR_ZERO` (constante, divisão inteira) | erro | `a / 0` |
+| `CONVERSAO_COM_PERDA` | alerta | `int x = 1.5;`, `char c = 300;` |
+| `COMPARACAO_COMO_NUMERO` | alerta | `int b = a < 2;` |
+| `COMPARACAO_SUSPEITA` | alerta | `(1 < x) < 5` |
+| `CONDICAO_NAO_LOGICA` | alerta | `if (x)` |
+| `RETORNO_COM_CONVERSAO` | alerta | `return 1.5;` |
+| `VARIAVEL_NAO_INICIALIZADA` | alerta | `int a; int b = a;` |
+| `VARIAVEL_NAO_USADA` | alerta | variável nunca lida |
+| `CODIGO_INALCANCAVEL` | alerta | comando depois de `return` |
+
+**Fora do escopo:** chamadas de função e tipos de parâmetros (o MiniC não tem funções além de `main`), análise de fluxo (variável *possivelmente* não inicializada em algum caminho), casts, sobrecarga, tipos genéricos, overflow de constantes e divisão por zero calculada.
+
+**Estratégia:** percurso da AST em **passada única**, em pré-ordem, com uma **pilha de escopos** (cada escopo é um `Map` nome → símbolo). Entrar em `main` ou num bloco `{ }` empilha um escopo; sair desempilha; a busca vai do topo à base, o que implementa o sombreamento. Uma passada basta porque o MiniC exige declarar antes de usar e não tem funções. Escrito à mão, sem dependências, no backend, recebendo a AST direto do parser.
+
+**Tabela de símbolos:** cada símbolo tem nome, categoria, tipo, escopo, nível, linha e coluna do identificador, se foi inicializado, se foi usado (com a posição de cada leitura), onde recebe valor, qual símbolo sombreia e o nó da AST que o criou. Os escopos formam uma árvore (`global` → `main` → blocos de `if`, `else`, `while` e blocos soltos).
+
+**Erros léxicos e sintáticos:** a análise semântica **não é executada** quando há erro léxico ou sintático, porque precisa da AST completa; com uma AST parcial, apontaria erros que não existem. O campo `semantico` vem com `executado: false` e o motivo, que a interface mostra.
+
+**Sem cascata:** um nome não declarado é apontado uma vez (as outras ocorrências ficam no mesmo diagnóstico), e as expressões que dependem dele não geram diagnósticos de tipo.
 
 ## 11. Comunicação entre frontend e backend
 
@@ -567,6 +633,55 @@ Resposta de erro (sempre o mesmo formato, como na etapa 2):
 }
 ```
 
+#### Campo `semantico` (etapa 5)
+
+Os campos das etapas 3 e 4 não mudam. Para `int main() { int x = 10; total = x + 5; return 0; }` (em quatro linhas; trechos omitidos com `...`):
+
+```json
+"semantico": {
+  "executado": true,
+  "motivo": null,
+  "sucesso": false,
+  "estrategia": "percurso da AST em passada única (tree walk), com pilha de escopos",
+  "tabelaSimbolos": [
+    { "id": 0, "nome": "main", "categoria": "função", "tipo": "int", "escopo": "global", "nivel": 0, "linha": 1, "coluna": 5, ... },
+    { "id": 1, "nome": "x", "categoria": "variável", "tipo": "int", "escopo": "main", "nivel": 1, "linha": 2, "coluna": 9,
+      "inicializado": true, "inicializadoNaDeclaracao": true, "usado": true, "usos": [{ "linha": 3, "coluna": 13, ... }],
+      "atribuicoes": [...], "sombreia": null, "no": { "tipo": "Declaracao", "rotulo": "Declaração: int x", ... } }
+  ],
+  "escopos": [
+    { "id": 0, "nome": "global", "tipo": "global", "pai": null, "nivel": 0, "linha": 1, "coluna": 1, "linhaFim": 5, "colunaFim": 1 },
+    { "id": 1, "nome": "main", "tipo": "função", "pai": 0, "nivel": 1, ... }
+  ],
+  "erros": [
+    {
+      "tipo": "ERRO_SEMANTICO", "gravidade": "erro", "regra": "IDENTIFICADOR_NAO_DECLARADO", "titulo": "Identificador não declarado",
+      "linha": 3, "coluna": 5, "linhaFim": 3, "colunaFim": 9,
+      "mensagem": "Erro semântico na linha 3, coluna 5: o identificador 'total' foi usado como destino de uma atribuição, mas não foi declarado neste escopo nem em escopos externos.",
+      "explicacao": "A regra da linguagem exige que todo identificador seja declarado (com int, float ou char) antes de ser usado, ...",
+      "sugestao": "Declare a variável antes de usá-la, por exemplo: int total;",
+      "no": { "tipo": "Atribuicao", "rotulo": "Atribuição: total =", "linha": 3, "coluna": 5, "linhaFim": 3, "colunaFim": 18 },
+      "relacionado": null,
+      "outrasOcorrencias": []
+    }
+  ],
+  "alertas": [],
+  "anotacoes": [{ "tipoNo": "Identificador", "linha": 3, "coluna": 13, "linhaFim": 3, "colunaFim": 13, "tipo": "int" }, ...],
+  "resumo": { "simbolos": 2, "escopos": 2, "erros": 1, "alertas": 0 },
+  "passos": [{ "acao": "abrir-escopo", "descricao": "Abre o escopo “global”...", "trecho": {...}, "pilha": [...] }, ...],
+  "passosOmitidos": false
+}
+```
+
+- `sucesso` é `true` quando não há **erro** semântico; alertas não reprovam o programa.
+- Um alerta tem o mesmo formato, com `"tipo": "ALERTA_SEMANTICO"` e `"gravidade": "alerta"`.
+- Com erro léxico ou sintático: `executado: false`, `motivo` preenchido e listas vazias.
+- Como os erros léxicos e sintáticos, erros semânticos são resultado da análise: a resposta é **HTTP 200**.
+- `passos` só vem para programas de até 400 tokens (senão, `null`).
+- Mapeamento para o formato sugerido no enunciado (`lexico` / `sintatico` / `semantico`): o bloco **léxico** são os campos de topo `sucesso`, `tokens` e `erros` (mantidos assim desde a etapa 3 para não quebrar a compatibilidade); `sintatico.ast` e `semantico.tabelaSimbolos` correspondem aos campos do enunciado.
+
+Detalhes de cada campo em [`docs/semantica.md`](docs/semantica.md#5-contrato-campo-semantico-de-post-apianalisar).
+
 ### Demais rotas
 
 | Rota | Resposta |
@@ -586,6 +701,18 @@ Aparecem no painel **Resultado** com o título **Erros léxicos encontrados**: u
 
 Aparecem na seção **Análise sintática do código enviado**, num painel próprio, separado dos léxicos, e resumidos no **Resultado** (*Erros sintáticos encontrados*). Cada item traz a mensagem (*"Erro sintático na linha 3, coluna 13: ao analisar uma expressão, esperava identificador, constante ou '(', mas encontrou ')'."*), o encontrado, o esperado, a regra da gramática, uma dica e o botão **Ver no código**. Os tipos tratados: token inesperado, construção incompleta (falta de `;`, `)`, `}` ou de operando), fim inesperado do código e combinações inválidas (`else` sem `if`, operadores consecutivos, palavra reservada onde se esperava identificador). Exemplos em [`docs/gramatica.md`](docs/gramatica.md#exemplos-de-entrada-e-saída).
 
+### Erros e alertas semânticos
+
+Aparecem na seção **Análise semântica do código enviado** e resumidos no **Resultado**. Cada um traz a mensagem com posição (*"Erro semântico na linha 3, coluna 5: o identificador 'total' foi usado como destino de uma atribuição, mas não foi declarado neste escopo nem em escopos externos."*), a regra violada explicada, uma sugestão de correção, o nó da AST e os botões **Ver no código** e **Ver nó na AST**. A análise não para no primeiro erro e evita cascata. Com erro léxico ou sintático, ela não é executada, e o motivo aparece na tela.
+
+### Como distinguir os três tipos de erro
+
+| Fase | Selo (símbolo + nome escritos) | Cor de reforço | O que significa |
+| --- | --- | --- | --- |
+| Léxica | **Aa Erro léxico** | âmbar | caractere ou palavra que não pertence ao MiniC |
+| Sintática | **{ } Erro sintático** | vinho | tokens válidos numa ordem que a gramática não aceita |
+| Semântica | **x:T Erro semântico** / **⚠ Alerta semântico** | azul / âmbar tracejado | frase correta pela gramática, mas sem sentido (nomes, escopos, tipos) |
+
 ### Entrada e comunicação (mantidas da etapa 2)
 
 A interface valida antes de enviar (para responder na hora), e **o backend repete as validações**, pois não pode depender da interface.
@@ -603,21 +730,22 @@ A interface valida antes de enviar (para responder na hora), e **o backend repet
 | Servidor fora do ar, sem rede ou sem resposta em 10 s | interface | — (ou 502/504 do nginx) | — | **Falha de comunicação:** Não foi possível comunicar com o servidor. Verifique a conexão e tente novamente. |
 | Erro interno ou resposta fora do contrato | backend e interface | 500 | `ERRO_INTERNO` | **Erro inesperado:** Ocorreu um erro inesperado. Tente novamente em instantes. |
 
-Nenhuma resposta expõe rastreamento de pilha, caminhos internos ou a versão dos servidores: o erro real vai só para o log do contêiner (`docker compose logs backend`). Tudo o que vem do servidor, inclusive o código analisado e as mensagens, é inserido na página como texto, nunca como HTML. Depois de qualquer erro, o botão volta a ficar disponível e o código não se perde.
+Nenhuma resposta expõe rastreamento de pilha, caminhos internos ou a versão dos servidores: o erro real vai só para o log do contêiner (`docker compose logs backend`). Na etapa 5, esse log também registra uma linha por análise (`ANALISAC_LOG=1`), com o resultado das três fases e as regras violadas, sem copiar o código; o console do navegador (F12) mostra o mesmo resumo. Ver [`docs/semantica.md`](docs/semantica.md#8-logs-visíveis). Tudo o que vem do servidor, inclusive o código analisado e as mensagens, é inserido na página como texto, nunca como HTML. Depois de qualquer erro, o botão volta a ficar disponível e o código não se perde.
 
 ## 13. Testes automatizados
 
-Cada funcionalidade foi entregue com seus testes, e as suítes das etapas 1 a 3 continuam rodando como testes de regressão. Os casos da etapa 4 foram definidos **antes** da implementação do parser, em [`docs/casos-de-teste.md`](docs/casos-de-teste.md).
+Cada funcionalidade foi entregue com seus testes, e as suítes das etapas 1 a 4 continuam rodando como testes de regressão. Os casos da etapa 4 (e os semânticos CT-M, usados na etapa 5) foram definidos **antes** da implementação, em [`docs/casos-de-teste.md`](docs/casos-de-teste.md).
 
 | Suíte | Ferramenta | O que verifica | Testes |
 | --- | --- | --- | --- |
 | `backend/test/scanner.test.js` | `node --test` | **Scanner (unitário):** cada palavra reservada e cada palavra de C fora do MiniC, identificadores válidos e inválidos, literais inteiros, reais e de caractere (e os malformados), cada operador (inclusive compostos e o maior lexema possível), cada delimitador, cada símbolo de C fora do MiniC, comentários de linha e de bloco, espaços, linha e coluna (CRLF, tabulação, acentos, emoji), erros com localização, acúmulo de erros, limite de 100 e casos de borda | 144 |
 | `backend/test/parser.test.js` | `node --test` | **Parser (unitário, etapa 4):** ausência de conflitos nas tabelas LL(1) e SLR(1), FIRST e FOLLOW conferidos com o cálculo à mão, AST de referência para cada construção, precedência e associatividade, posições dos nós, cada tipo de erro sintático com posição, esperado, encontrado e dica, recuperação sem cascata, limite de erros, 300 entradas aleatórias em que as duas técnicas precisam concordar, casos de borda e integração com o scanner | 49 |
-| demais arquivos de `backend/test/` | `node --test` | Processamento e resumo (unitário), **contrato de `POST /api/analisar`** com tokens e erros léxicos, códigos HTTP, erro interno sem vazamento de detalhes, rotas da etapa 1 e, na etapa 4, o campo `sintatico` (AST, erros, erro léxico), `GET /api/gramatica` e o assistente de IA com um Ollama simulado (`ia.test.js`, 17 testes) | 74 |
-| `frontend/test/` | `node --test` + jsdom | Validação, comunicação (novo contrato, respostas fora dele), exemplos, lógica do passo a passo, **seção de análise léxica** (tabela, cores, contagem, sequência, controles, teclado, reprodução automática com relógio falso), interface (erros léxicos, *Ver no código*, regressão da etapa 2) e **integração com o backend real**, incluindo a conferência de que cada posição devolvida pelo backend destaca exatamente o lexema na interface. **Etapa 4** (`sintatico.test.js`, 39 testes): árvore exibida, expandir e recolher, seleção de nó com destaque do trecho, filtro, exportação, erros sintáticos, distinção entre erro léxico e sintático, passo a passo das duas técnicas, tabelas e consistência entre a árvore e a tabela de tokens; controles, teclado, reprodução automática e construção da árvore de derivação nas duas técnicas; e o assistente de IA (`ia.test.js`, 11 testes) | 202 |
-| `e2e/testes/` | Playwright + Chromium | No navegador, através do nginx e do backend no Docker: cada exemplo, tabela do exemplo do enunciado, erros com dica, *Ver no código*, passo a passo por botões, teclado, clique e reprodução automática, programa grande, celular em 375 px com toque, e todo o fluxo da etapa 2. **Etapa 4** (`sintatico.spec.js`, 14 testes): fluxo completo até a AST, precedência e associatividade na árvore, seleção de nó, uso só pelo teclado, erros sintáticos, erro léxico sem parser, cada exemplo válido, passo a passo e tabelas, controles do passo a passo com a árvore de derivação, reprodução automática, programa de quase 20 000 caracteres e celular com toque | 47 |
+| `backend/test/semantico.test.js` | `node --test` | **Analisador semântico (unitário, etapa 5):** positivo e negativo de cada regra, sem cascata, escopos aninhados e sombreamento, casos de borda, campos e mensagens, consistência com a AST e com os tokens, passo a passo e os casos CT-M01 a CT-M05 | 62 |
+| demais arquivos de `backend/test/` | `node --test` | Processamento e resumo (unitário), **contrato de `POST /api/analisar`** com tokens e erros léxicos, códigos HTTP, erro interno sem vazamento de detalhes, rotas da etapa 1 e, na etapa 4, o campo `sintatico` (AST, erros, erro léxico), `GET /api/gramatica` e o assistente de IA com um Ollama simulado (`ia.test.js`, 22 testes); na etapa 5, o campo `semantico` (erro semântico, semântica não executada com erro léxico ou sintático, campos antigos preservados) e o log por análise | 88 |
+| `frontend/test/` | `node --test` + jsdom | Validação, comunicação (novo contrato, respostas fora dele), exemplos, lógica do passo a passo, **seção de análise léxica** (tabela, cores, contagem, sequência, controles, teclado, reprodução automática com relógio falso), interface (erros léxicos, *Ver no código*, regressão da etapa 2) e **integração com o backend real**, incluindo a conferência de que cada posição devolvida pelo backend destaca exatamente o lexema na interface. **Etapa 4** (`sintatico.test.js`, 39 testes): árvore exibida, expandir e recolher, seleção de nó com destaque do trecho, filtro, exportação, erros sintáticos, distinção entre erro léxico e sintático, passo a passo das duas técnicas, tabelas e consistência entre a árvore e a tabela de tokens; controles, teclado, reprodução automática e construção da árvore de derivação nas duas técnicas; e o assistente de IA (`ia.test.js`, 11 testes). **Etapa 5** (`semantico.test.js`, 23 testes): tabela de símbolos por escopo, seleção de símbolo com destaque, formato em texto, diagnósticos com regra e correção, ida ao nó da AST, tipo no detalhe do nó, selos das três fases, modo guiado, programa grande e segurança do texto | 233 |
+| `e2e/testes/` | Playwright + Chromium | No navegador, através do nginx e do backend no Docker: cada exemplo, tabela do exemplo do enunciado, erros com dica, *Ver no código*, passo a passo por botões, teclado, clique e reprodução automática, programa grande, celular em 375 px com toque, e todo o fluxo da etapa 2. **Etapa 4** (`sintatico.spec.js`, 14 testes): fluxo completo até a AST, precedência e associatividade na árvore, seleção de nó, uso só pelo teclado, erros sintáticos, erro léxico sem parser, cada exemplo válido, passo a passo e tabelas, controles do passo a passo com a árvore de derivação, reprodução automática, programa de quase 20 000 caracteres e celular com toque. **Etapa 5** (`semantico.spec.js`, 8 testes): tabela de símbolos e sombreamento, seleção de símbolo, erro semântico didático, diagnóstico → nó da AST, selos das três fases, exemplo de erros semânticos, modo guiado e celular | 57 |
 | `e2e/testes/backend-parado.spec.js` | Playwright + Chromium | Falha de comunicação **real**, com o contêiner do backend parado | 1 |
-| `scripts/validar.sh` | curl | Implantação: build limpo, saúde dos serviços, página, API, análise léxica e análise sintática através do nginx | 18 verificações |
+| `scripts/validar.sh` | curl | Implantação: build limpo, saúde dos serviços, página, API, análises léxica, sintática e semântica através do nginx | 21 verificações |
 
 ### Como executar
 
@@ -637,17 +765,19 @@ docker compose up -d --build --wait      # ponta a ponta: precisa da aplicação
 cd e2e && npm ci && npx playwright install chromium && npm test
 ```
 
-Só o scanner: `cd backend && node --test test/scanner.test.js`. Só o parser: `cd backend && node --test test/parser.test.js`.
+Só o scanner: `cd backend && node --test test/scanner.test.js`. Só o parser: `cd backend && node --test test/parser.test.js`. Só a semântica: `cd backend && node --test test/semantico.test.js`.
 
-Para gerar de novo os prints da interface: `cd e2e && npm run capturar`, com a aplicação no ar.
+Para gerar de novo os prints da interface: `cd e2e && npm run capturar` (e `npm run capturar:semantico` para os da etapa 5), com a aplicação no ar.
 
 ### Resultados
 
-Última execução completa, em 16/11/2026: **517 testes aprovados e 0 reprovados** (267 no backend, 202 no frontend, 47 de ponta a ponta e 1 com o backend parado), além da instalação limpa validada (18 verificações). Desses, 381 são os testes das etapas 1 a 3, dos quais quatro tiveram o valor esperado atualizado por mudanças documentadas da etapa 4 (o campo novo `sintatico`, o texto de `proximaEtapa` e a segunda caixa no painel de resultado). Fora dessa conta, e executados à parte, estão os 4 testes de navegador do assistente de IA (3 com o modelo real e 1 com o Ollama parado), todos aprovados; ver a [seção 17.6](#176-testes-da-integração). O histórico, com as falhas encontradas e suas correções, está em [`docs/testes.md`](docs/testes.md).
+Última execução completa, em 03/12/2026 (etapa 5): **634 testes aprovados e 0 reprovados** (343 no backend, 233 no frontend, 57 de ponta a ponta e 1 com o backend parado), além da instalação limpa validada (21 verificações). Fora dessa conta: 4 testes de navegador com o modelo de IA real (um deles da semântica) e 1 com o Ollama parado, todos aprovados. Os testes das etapas anteriores que mudaram (a lista de campos da resposta e a contagem de caixas no resultado, por causa do campo e da caixa novos da semântica) estão registrados em [`docs/testes.md`](docs/testes.md).
+
+Execução anterior, em 16/11/2026 (etapa 4): **517 testes aprovados e 0 reprovados** (267 no backend, 202 no frontend, 47 de ponta a ponta e 1 com o backend parado), além da instalação limpa validada (18 verificações). Desses, 381 são os testes das etapas 1 a 3, dos quais quatro tiveram o valor esperado atualizado por mudanças documentadas da etapa 4 (o campo novo `sintatico`, o texto de `proximaEtapa` e a segunda caixa no painel de resultado). Fora dessa conta, e executados à parte, estão os 4 testes de navegador do assistente de IA (3 com o modelo real e 1 com o Ollama parado), todos aprovados; ver a [seção 17.6](#176-testes-da-integração). O histórico, com as falhas encontradas e suas correções, está em [`docs/testes.md`](docs/testes.md).
 
 ## 14. Validação de instalação limpa
 
-Os scripts simulam uma pessoa que nunca rodou o projeto. Eles apagam as imagens antigas, constroem tudo sem cache, sobem os serviços, testam a página e a API (inclusive a análise léxica e a sintática de um código válido e de um com erro) e derrubam os contêineres. Na última linha deve aparecer `OK: instalação limpa validada.`
+Os scripts simulam uma pessoa que nunca rodou o projeto. Eles apagam as imagens antigas, constroem tudo sem cache, sobem os serviços, testam a página e a API (inclusive as análises léxica, sintática e semântica de um código válido e de um com erro) e derrubam os contêineres. Na última linha deve aparecer `OK: instalação limpa validada.`
 
 **Linux, macOS, Git Bash ou WSL:**
 
@@ -666,17 +796,27 @@ Passo a passo equivalente, feito à mão:
 1. Clonar o repositório numa pasta nova.
 2. `docker compose build --no-cache`
 3. `docker compose up -d --wait`
-4. Abrir http://localhost:8090, escolher um exemplo, editar e clicar em **Analisar código**: devem aparecer a tabela de tokens, o passo a passo e, mais abaixo, a AST. Clicar num nó da árvore destaca o trecho no código.
+4. Abrir http://localhost:8090, escolher um exemplo, editar e clicar em **Analisar código**: devem aparecer a tabela de tokens, o passo a passo, a AST e, por último, a tabela de símbolos. Clicar num nó da árvore ou num símbolo destaca o trecho no código.
 5. Escolher **Erros léxicos: C fora do MiniC** e analisar: devem aparecer 7 erros, cada um com dica, e o aviso *Análise sintática não executada*.
 6. Escolher **Estrutura condicional**, apagar um `;` e analisar: deve aparecer um erro sintático com o esperado e o encontrado.
-7. Apagar o código e clicar de novo: deve aparecer *Informe um código-fonte antes de solicitar a análise.*
-8. `docker compose down`
+7. Escolher **Erros semânticos intencionais** e analisar: devem aparecer 3 erros e 3 alertas semânticos, cada um com a regra violada e a sugestão de correção.
+8. Apagar o código e clicar de novo: deve aparecer *Informe um código-fonte antes de solicitar a análise.*
+9. `docker compose down`
 
 ## 15. Limitações conhecidas e próxima etapa
 
-### Relação com a etapa 5
+### Relação com a etapa 6
 
-**A análise semântica ainda não foi implementada.** O parser verifica só a estrutura: `x = 1;` sem declarar `x`, duas declarações da mesma variável e `char c = 1.5;` são aceitos sem aviso. Na etapa 5, a AST desta etapa será percorrida para montar a tabela de símbolos e fazer essas verificações; por isso cada nó já guarda o tipo, o nome e a posição.
+A etapa 6 trata da representação semântica (árvore anotada, relações entre identificadores e tipos) e da experiência didática ampliada. A etapa 5 já devolve o tipo de cada expressão da AST (`semantico.anotacoes`), o nó que criou cada símbolo e a posição de cada uso: são os dados da árvore anotada e das ligações declaração ↔ uso, que hoje aparecem só no detalhe de um nó e no destaque de um símbolo.
+
+### Limitações do analisador semântico
+
+- A verificação de inicialização segue a ordem do texto, sem análise de fluxo: uma atribuição dentro de um `if` conta como inicialização para o que vem depois; num laço, uma leitura antes da atribuição gera alerta mesmo que na primeira volta ela não aconteça.
+- Só o primeiro uso sem valor de cada variável é apontado; o código inalcançável só é detectado depois de um `return` no mesmo bloco.
+- Divisão por zero só com a constante literal `0` em divisão inteira.
+- Sem funções além de `main`, não há verificação de chamadas nem de parâmetros.
+- O passo a passo semântico só é enviado para programas de até 400 tokens.
+- A explicação gerada por IA pode conter imprecisões (o modelo de 3B parâmetros erra mais que modelos maiores); a interface avisa que o resultado oficial é o do analisador.
 
 ### Limitações do analisador sintático
 
@@ -716,6 +856,8 @@ Passo a passo equivalente, feito à mão:
 | `Cannot connect to the Docker daemon` | O Docker não está aberto | Abra o Docker Desktop (ou `sudo systemctl start docker` no Linux) |
 | Rodapé mostra *Servidor: indisponível* | O backend ainda está iniciando ou parou | Aguarde e recarregue; veja `docker compose logs backend` |
 | "Falha de comunicação" ao analisar | Backend fora do ar | `docker compose ps` e `docker compose up -d --wait` |
+| A tela não mostra a tabela de símbolos | Imagens antigas da etapa 4 | `docker compose up -d --build --wait` (e recarregue com <kbd>Ctrl</kbd> + <kbd>F5</kbd>) |
+| Quero ver o que o backend recebeu e concluiu | — | `docker compose logs -f backend` mostra uma linha `[analisar]` por análise |
 | A tela mostra os tokens, mas não a árvore | Imagens antigas da etapa 3 | `docker compose up -d --build --wait` (e recarregue a página com <kbd>Ctrl</kbd> + <kbd>F5</kbd>) |
 | `unknown flag: --wait` | Docker Compose antigo | Atualize o Docker Compose para a versão 2.20 ou superior |
 | Testes de ponta a ponta falham com `ECONNREFUSED` | A aplicação não está no ar | `docker compose up -d --build --wait` antes de `npm test` em `e2e/` |
@@ -774,13 +916,15 @@ docker compose exec ollama ollama run llama3.2 "Explique o que é um compilador.
 
 ### 17.3 Funcionalidades na interface
 
-As quatro são contextuais: cada uma envia ao modelo o resultado que está na tela.
+Todas são contextuais: cada uma envia ao modelo o resultado que está na tela. As duas últimas linhas da tabela são da etapa 5.
 
 | Onde | Botão | O que a IA recebe |
 | --- | --- | --- |
 | Passo a passo do scanner, com um token selecionado | **Explicar token com IA** | categoria, lexema, posição e descrição do token |
 | Quadro de detalhes de um nó da AST | **Explicar com IA** | o nó, o trecho do código, a regra da gramática, o caminho desde a raiz, a subárvore, a do pai e a **ordem de avaliação já calculada** |
 | Cada erro sintático | **Entender erro com IA** | a mensagem do parser, o encontrado, o esperado, a regra e a dica |
+| Cada erro ou alerta semântico (etapa 5) | **Entender erro com IA** / **Entender alerta com IA** | a mensagem, a regra violada e sua explicação, o nó da AST, a tabela de símbolos e a correção indicada pelo analisador |
+| Detalhe de um símbolo da tabela (etapa 5) | **Explicar símbolo com IA** | tipo, escopo, usos, sombreamento, a **região onde o símbolo é visível** (calculada pelo analisador) e os escopos do programa |
 | **Professor virtual (IA)**, no fim da análise sintática | **Perguntar** | a pergunta, a gramática do MiniC, um glossário com as definições do projeto e a situação da análise |
 
 Enquanto espera, a tela mostra *Consultando o assistente de IA…* e o botão fica desabilitado.

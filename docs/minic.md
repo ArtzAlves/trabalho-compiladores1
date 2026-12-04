@@ -56,3 +56,7 @@ Implementados na etapa 3. A especificação completa (padrões, erros, posiçõe
 ## Gramática
 
 Implementada na etapa 4. A gramática formal (EBNF), a precedência dos operadores, o analisador sintático e o formato da AST estão em [`gramatica.md`](gramatica.md).
+
+## Regras semânticas
+
+Implementadas na etapa 5: declaração antes do uso, sem redeclaração no mesmo escopo, escopos de bloco com sombreamento e tipos seguindo as regras do C (o que o C aceita gera, no máximo, um alerta). Detalhes em [`semantica.md`](semantica.md).

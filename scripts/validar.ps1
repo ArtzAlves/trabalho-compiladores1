@@ -56,6 +56,9 @@ ConferirPost "erro léxico localizado" '{"codigo":"x = 10 @ 2;"}' 200 '"codigo":
 ConferirPost "análise sintática: AST do programa válido" '{"codigo":"int main() {\n    return 0;\n}"}' 200 '"sintatico":{"executado":true,"motivo":null,"sucesso":true'
 ConferirPost "erro sintático localizado" '{"codigo":"int main() {\n    int x = 1\n}"}' 200 '"tipo":"ERRO_SINTATICO","codigo":"TOKEN_INESPERADO","linha":3,"coluna":1,"encontrado":"}"'
 ConferirPost "erro léxico não executa o parser" '{"codigo":"int main() { x = 1 @ 2; }"}' 200 '"sintatico":{"executado":false'
+ConferirPost "análise semântica: tabela de símbolos" '{"codigo":"int main() {\n    int x = 1;\n    return x;\n}"}' 200 '"nome":"x","categoria":"variável","tipo":"int","escopo":"main"'
+ConferirPost "erro semântico localizado" '{"codigo":"int main() {\n    total = 1;\n    return 0;\n}"}' 200 '"tipo":"ERRO_SEMANTICO","gravidade":"erro","regra":"IDENTIFICADOR_NAO_DECLARADO","titulo":"Identificador não declarado","linha":2,"coluna":5'
+ConferirPost "erro sintático não executa a semântica" '{"codigo":"int main() {\n    int x = 1\n}"}' 200 '"semantico":{"executado":false'
 ConferirPost "código vazio" '{"codigo":""}' 400 "CODIGO_VAZIO"
 ConferirPost "código só com espaços" '{"codigo":"   "}' 400 "CODIGO_EM_BRANCO"
 ConferirPost "campo ausente" '{}' 400 "CAMPO_AUSENTE"

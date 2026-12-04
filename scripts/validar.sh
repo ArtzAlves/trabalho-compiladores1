@@ -46,6 +46,9 @@ conferir_post "erro léxico localizado" '{"codigo":"x = 10 @ 2;"}' 200 '"codigo"
 conferir_post "análise sintática: AST do programa válido" '{"codigo":"int main() {\n    return 0;\n}"}' 200 '"sintatico":{"executado":true,"motivo":null,"sucesso":true'
 conferir_post "erro sintático localizado" '{"codigo":"int main() {\n    int x = 1\n}"}' 200 '"tipo":"ERRO_SINTATICO","codigo":"TOKEN_INESPERADO","linha":3,"coluna":1,"encontrado":"}"'
 conferir_post "erro léxico não executa o parser" '{"codigo":"int main() { x = 1 @ 2; }"}' 200 '"sintatico":{"executado":false'
+conferir_post "análise semântica: tabela de símbolos" '{"codigo":"int main() {\n    int x = 1;\n    return x;\n}"}' 200 '"nome":"x","categoria":"variável","tipo":"int","escopo":"main"'
+conferir_post "erro semântico localizado" '{"codigo":"int main() {\n    total = 1;\n    return 0;\n}"}' 200 '"tipo":"ERRO_SEMANTICO","gravidade":"erro","regra":"IDENTIFICADOR_NAO_DECLARADO","titulo":"Identificador não declarado","linha":2,"coluna":5'
+conferir_post "erro sintático não executa a semântica" '{"codigo":"int main() {\n    int x = 1\n}"}' 200 '"semantico":{"executado":false'
 curl -fsS "$URL/api/gramatica" | grep -q '"conflitos":\[\]'
 echo "  ok: gramática e tabelas sem conflitos"
 conferir_post "código vazio" '{"codigo":""}' 400 'CODIGO_VAZIO'

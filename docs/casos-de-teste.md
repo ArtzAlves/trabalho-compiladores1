@@ -4,7 +4,7 @@ Este documento define os casos de teste usados na avaliação técnica do Analis
 
 - Os casos léxicos (CT-L) e os de validação de entrada já são cobertos pelos testes automatizados da etapa 3 (`backend/test/scanner.test.js`, `backend/test/analisar.test.js`) e funcionam como regressão.
 - Os casos sintáticos (CT-V, CT-S e parte dos CT-B) foram implementados na etapa 4 e estão **aprovados** desde 16/11/2026 (`backend/test/parser.test.js`, `frontend/test/sintatico.test.js` e `e2e/testes/sintatico.spec.js`).
-- Os casos semânticos (CT-M) dependem da etapa 5. Estado: **pendente**, e a lista pode ser reduzida ao escopo que for de fato implementado.
+- Os casos semânticos (CT-M) dependiam da etapa 5. Estado em 03/12/2026: **os 5 foram automatizados e aprovados** (`backend/test/semantico.test.js`, bloco "casos CT-M"); registro em [`testes.md`](testes.md).
 
 O registro das execuções (entrada, esperado, observado, status, defeito e correção) é feito em [`testes.md`](testes.md).
 
@@ -88,7 +88,7 @@ Resultado esperado em todos: HTTP 200, nenhum erro léxico, `sintatico.executado
 
 Em CT-S10, o resultado esperado são **exatamente dois** erros sintáticos, nessa ordem, sem erros em cascata.
 
-## 4. Erros semânticos (etapa 5, ainda não implementada)
+## 4. Erros semânticos (etapa 5, implementada em 03/12/2026)
 
 Lista prevista. Será confirmada ou reduzida quando o escopo da etapa 5 for fechado. Todos os casos passam sem erro pelas análises léxica e sintática.
 
@@ -169,9 +169,9 @@ int main() {
 | Válidos (CT-V) | 14 | 14 | 0 |
 | Erros léxicos (CT-L) | 8 | 8 | 0 |
 | Erros sintáticos (CT-S) | 11 | 11 | 0 |
-| Erros semânticos (CT-M) | 5 | 0 | 5 (etapa 5) |
+| Erros semânticos (CT-M) | 5 | 5 | 0 |
 | Borda (CT-B) | 9 | 9 | 0 |
-| **Total** | **47** | **42** | **5** |
+| **Total** | **47** | **47** | **0** |
 
 A métrica de cobertura usada no artigo é a **proporção de casos aprovados sobre os 47 definidos**, por categoria.
 
